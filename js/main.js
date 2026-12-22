@@ -254,7 +254,9 @@
       clearTimeout(t3.timer);
       t3.state = "on";
       stageEl.classList.add("is-ready");
-      stage3d(screenKey());
+      // drawn while the room was still off, the screen is the flat one and would stay so until the next move
+      const key = screenKey();
+      if (!app.in3d && (key === "game" || key === "end")) render(); else stage3d(key);
     }).catch((e) => { console.warn("No 3D table:", e && e.message); drop3d(no); });
   }
   function close3d(state) {
@@ -299,7 +301,9 @@
     // paper slips with news lie just above everything else at the bottom
     body.style.setProperty("--low", Math.round(H - low) + "px");
     if (app.out) { const d = hatchAt().r * .22; t3.api.insets({ top: d, left: d, right: d, bottom: d }); return; }
-    t3.api.insets({ top: head ? head.bottom : 0, left: 0, right: 0, bottom: H - low });
+    // the "bunker inspected" plate hangs at the top: the names stay below it (measured without its entrance movement)
+    const news = el.querySelector(".found"), under = news ? news.offsetParent.getBoundingClientRect().top + news.offsetTop + news.offsetHeight : 0;
+    t3.api.insets({ top: Math.max(head ? head.bottom : 0, under), left: 0, right: 0, bottom: H - low });
   }
 
   /* ---------- voted out, and the end (js/finale.js, js/removal.js) ----------
@@ -524,6 +528,7 @@
   function tidy(prev) {
     const v = app.view, ui = app.ui;
     if (!v.players || QUIET.includes(v.phase)) root.BUNKER_OPENED.clear();
+    else root.BUNKER_OPENED.mine(v.phase === "reveal" && !!v.turn && v.turn.pid === v.you);
     if (v.phase === "lobby") { if (!v.roster.some((p) => p.id === ui.mark)) ui.mark = null; return; }
     if (prev && prev.phase === "lobby") { ui.menu = ui.set = ui.rulesOpen = false; ui.mark = null; }
     if (v.phase === "end" && prev && prev.phase === "end") return;

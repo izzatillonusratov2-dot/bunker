@@ -128,7 +128,7 @@ body.is-flat::before { content: ""; position: fixed; inset: 0; z-index: -1; back
 .col { display: contents; }
 .status { order: 1; } .bunker { order: 2; display: none; } .bunker.is-open { display: block; } .dossier { order: 3; } .table { order: 4; } .log { order: 5; } .host-foot { order: 6; margin: 0; }
 .status-out { margin-bottom: 8px; color: var(--red-lit); }
-.status-main { font-size: 23px; line-height: 1.2; } .status-sub { margin-top: 6px; color: var(--soft); }
+.host-note { margin-top: 10px; color: var(--soft); } .status-main { font-size: 23px; line-height: 1.2; } .status-sub { margin-top: 6px; color: var(--soft); }
 .status-actions, .host-ctl { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .status-actions:empty { display: none; }
 .btn-wide { width: 100%; } .btn-big { min-height: 60px; font-size: 22px; }
 .btn-ink, .btn-stamp { min-height: 46px; padding-inline: 16px; font-size: 16px; } .btn-stamp { --bg: var(--red); --rim: #fff; --fine: #f08086; }

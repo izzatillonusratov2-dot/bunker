@@ -40,9 +40,9 @@ button.sc:active .sc-in { transform: scale(.97); }
 .seals { position: absolute; right: 1px; top: -15px; z-index: 2; display: flex; gap: 3px; pointer-events: none; }
 .seal { min-width: 23px; height: 21px; padding: 2px 4px 0; font: 700 14px/19px var(--f); text-align: center; color: #fff; background: var(--green); box-shadow: 0 0 0 1.5px #fff, 0 2px 5px rgba(0, 0, 0, .6); }
 .seal-l { background: var(--red); }
-.hc .seals { left: 2px; right: auto; top: -13px; gap: 3px; }
+.hc .seals { left: 2px; right: auto; top: -13px; gap: 0; }
 .hc:first-child .seals { left: 6px; }
-.hc .seal { min-width: 17px; height: 17px; padding: 2px 1px 0; font-size: 12px; line-height: 15px; letter-spacing: -.03em; }
+.hc .seal { min-width: 16px; height: 17px; padding: 2px 1px 0; font-size: 12px; line-height: 15px; letter-spacing: -.03em; }
 
 /* ---------- a person's cards ---------- */
 .theirs { padding: 0 8px calc(10px + env(safe-area-inset-bottom)); touch-action: pan-y; }

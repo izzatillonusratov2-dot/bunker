@@ -20,6 +20,7 @@
     resultTime: 8, revengeTime: 30, briefingTime: 75, actions: true,
     timers: false // false: the host drives the game and phases never expire on their own
   };
+  const IDLE_MS = 60000; // without timers: how long a silent player is waited for before the host gets another choice
 
   /* ---------- rng ---------- */
   function makeRng(seed) {
@@ -117,7 +118,7 @@
         cards[c] = c === "biology" ? { sex, age: ageFor(rng, cards.profession.id), rev: false } : { id: draw(c, sex), rev: false };
       });
       const action = st.actions && i < actionIds.length ? { id: actionIds[i], used: false, rev: false } : null;
-      return { id: pl.id, name: pl.name, seat: i, cards, action, extra: [], out: false, outHow: null, outRound: null };
+      return { id: pl.id, name: pl.name, bot: !!pl.bot, seat: i, cards, action, extra: [], out: false, outHow: null, outRound: null };
     });
 
     return {
@@ -128,7 +129,7 @@
       ready: [], offline: [], turn: null, turnOrder: [], turnIdx: 0,
       vote: null, defense: null, result: null, revenge: null,
       effects: { immune: [], double: [], muted: [] },
-      peeks: [], reactions: [], dealt, log: [], ending: null, seq: 0, lastNote: null
+      peeks: [], reactions: [], since: 0, waited: false, dealt, log: [], ending: null, seq: 0, lastNote: null
     };
   }
 
@@ -165,6 +166,36 @@
     f.rev = true;
     logPush(c, { t: "feature", id: f.id });
     return true;
+  }
+
+  /* ---------- waiting for players ---------- */
+  // The wait starts again whenever the thing being waited for starts or shows a sign of life.
+  const stir = (c) => { c.s.since = c.now; c.s.waited = false; };
+  const human = (s, p) => !p.bot && !p.out && !s.offline.includes(p.id);
+  /** The player at the table who still has to open a card. Bots and absent players are never waited for. */
+  function owes(s) {
+    if (s.phase !== "reveal" || !s.turn) return null;
+    const p = P(s, s.turn.pid);
+    return p && human(s, p) && s.turn.count < s.turn.required && hiddenCats(p).length ? p : null;
+  }
+  /** Who may still vote and has not. */
+  const missingVoters = (s) => (s.phase === "vote" && s.vote ? eligibleVoters(s).filter((id) => !s.vote.votes[id] && s.vote.candidates.some((x) => x !== id)) : []);
+  // Closing a vote nobody has cast would throw somebody out at random.
+  const noVoteYet = (s) => !Object.keys(s.vote.votes).length && missingVoters(s).some((id) => !P(s, id).bot);
+  // Special cards need a moment before the host moves on. It may only depend on what everybody knows,
+  // never on who holds which card.
+  function cardsMayWait(s) {
+    if (!s.settings.actions || !inside(s).some((p) => human(s, p))) return false;
+    if (s.phase === "discuss") return remainingThisRound(s) > 0;
+    return s.phase === "result" && !s.players.some((p) => p.action && p.action.id === "revote" && (p.action.used || p.action.rev));
+  }
+  /** Without timers: when a "tick" is due that gives the host something new to press. null: never. */
+  function dueAt(s) {
+    if (s.settings.timers || s.waited) return null;
+    if (owes(s)) return s.since + IDLE_MS;
+    if (s.phase === "vote" && s.vote && noVoteYet(s)) return s.since + IDLE_MS;
+    if (cardsMayWait(s)) return s.since + s.settings.resultTime * 1000;
+    return null;
   }
 
   /* ---------- schedule recompute ---------- */
@@ -211,6 +242,7 @@
     const needProf = s.round === 1 && !p.cards.profession.rev;
     s.turn = { pid: p.id, count: 0, required, needProf };
     s.phase = "reveal";
+    stir(c);
     setDeadline(c, s.settings.turnTime * 1000);
     c.ev.push({ t: "turn", pid: p.id });
     // Without timers nothing would ever end an absent player's turn, so it ends at once.
@@ -242,6 +274,7 @@
     const s = c.s;
     s.turn = null;
     s.phase = "discuss";
+    stir(c);
     setDeadline(c, s.settings.discussTime * 1000);
     c.ev.push({ t: "phase", phase: "discuss", votes: remainingThisRound(s) });
   }
@@ -265,6 +298,7 @@
   function startVote(c, kind, candidates) {
     const s = c.s;
     s.phase = "vote";
+    stir(c);
     s.vote = { kind, candidates: candidates.slice(), votes: {}, closing: false };
     s.result = null; s.defense = null;
     setDeadline(c, s.settings.voteTime * 1000);
@@ -353,6 +387,7 @@
   function showResult(c, target, t, how) {
     const s = c.s;
     s.phase = "result";
+    stir(c);
     s.result = { target, tally: t, how };
     s.defense = null;
     setDeadline(c, s.settings.resultTime * 1000);
@@ -542,31 +577,55 @@
   // What the host can press next when timers are off. null: the game is waiting for a player, or timers are on.
   function hostNextOf(s) {
     if (s.settings.timers) return null;
+    const step = (kind, more) => Object.assign({ kind, intent: kind }, more);
+    const hold = cardsMayWait(s) && !s.waited;
     switch (s.phase) {
-      case "briefing": return { kind: "nextRound", intent: "nextRound" };
-      case "reveal": return s.turn ? (lastTurn(s) ? { kind: "startDiscussion", intent: "startDiscussion" } : { kind: "nextPlayer", intent: "nextPlayer" }) : null;
-      case "discuss": return remainingThisRound(s) > 0 ? { kind: "startVote", intent: "startVote" } : { kind: "nextRound", intent: "nextRound" };
-      case "vote": return { kind: "closeVote", intent: "closeVote" };
-      case "defense": return { kind: "endDefense", intent: "endDefense" };
-      case "result": return { kind: "closeResult", intent: "closeResult" };
+      case "briefing": return step("nextRound");
+      case "reveal": {
+        if (!s.turn) return null;
+        const p = owes(s);
+        if (p) return s.waited ? step("openCard", { pid: p.id }) : null;
+        return step(lastTurn(s) ? "startDiscussion" : "nextPlayer");
+      }
+      case "discuss": return remainingThisRound(s) > 0 ? (hold ? null : step("startVote")) : step("nextRound");
+      case "vote": return noVoteYet(s) && !s.waited ? null : step("closeVote");
+      case "defense": return step("endDefense", { pid: s.defense.queue[s.defense.idx] });
+      case "result": return hold ? null : step("closeResult");
       case "revenge": return s.revenge && s.offline.includes(s.revenge.pid) ? { kind: "skipRevenge", intent: "skip" } : null;
       default: return null;
     }
   }
-  const HOST_STEPS = ["nextPlayer", "startDiscussion", "startVote", "closeVote", "nextRound", "endDefense", "closeResult"];
+  /** Why the host has nothing to press, or must look before pressing. */
+  function hostWaitOf(s) {
+    const p = owes(s);
+    if (p) return { kind: "card", pid: p.id };
+    if (s.phase === "vote" && s.vote) return { kind: "vote", ids: missingVoters(s) };
+    if (!s.settings.timers && cardsMayWait(s) && !s.waited) return { kind: "cards" };
+    return null;
+  }
+  const HOST_STEPS = ["nextPlayer", "startDiscussion", "openCard", "startVote", "closeVote", "nextRound", "endDefense", "closeResult"];
   function hostStep(c, type) {
     const s = c.s;
+    const early = () => !s.settings.timers && !s.waited;
     switch (type) {
-      case "nextPlayer": if (s.phase !== "reveal" || !s.turn) fail("notNow"); nextTurn(c); return;
-      case "startDiscussion": if (s.phase !== "reveal" || !s.turn || !lastTurn(s)) fail("notNow"); nextTurn(c); return;
-      case "startVote": if (s.phase !== "discuss" || remainingThisRound(s) <= 0) fail("notNow"); endDiscuss(c); return;
-      case "closeVote": if (s.phase !== "vote" || !s.vote) fail("notNow"); resolveVote(c); return;
+      case "nextPlayer": if (s.phase !== "reveal" || !s.turn) fail("notNow"); if (owes(s)) fail("cardFirst"); nextTurn(c); return;
+      case "startDiscussion": if (s.phase !== "reveal" || !s.turn || !lastTurn(s)) fail("notNow"); if (owes(s)) fail("cardFirst"); nextTurn(c); return;
+      case "openCard": {
+        const p = owes(s);
+        if (!p || s.settings.timers || !s.waited) fail("notNow");
+        const cat = s.turn.needProf ? "profession" : pick(c.rng, hiddenCats(p));
+        revealCard(c, p, cat, "host");
+        s.turn.count++;
+        return; // the player is still silent, so a second card does not take another minute
+      }
+      case "startVote": if (s.phase !== "discuss" || remainingThisRound(s) <= 0 || (cardsMayWait(s) && early())) fail("notNow"); endDiscuss(c); return;
+      case "closeVote": if (s.phase !== "vote" || !s.vote || (noVoteYet(s) && early())) fail("notNow"); resolveVote(c); return;
       case "nextRound":
         if (s.phase === "briefing") { startRound(c, 1); return; }
         if (s.phase !== "discuss" || remainingThisRound(s) > 0) fail("notNow");
         nextRoundOrEnd(c); return;
       case "endDefense": if (s.phase !== "defense" || !s.defense) fail("notNow"); nextDefender(c); return;
-      case "closeResult": if (s.phase !== "result" || !s.result) fail("notNow"); finalizeResult(c); return;
+      case "closeResult": if (s.phase !== "result" || !s.result || (cardsMayWait(s) && early())) fail("notNow"); finalizeResult(c); return;
       default: fail("notNow");
     }
   }
@@ -714,6 +773,7 @@
       case "tick": {
         if (s.paused || s.phase === "end") return;
         if (s.deadline != null && c.now >= s.deadline) onTimeout(c);
+        else if (dueAt(s) != null && c.now >= dueAt(s)) s.waited = true;
         return;
       }
       case "briefingDone": {
@@ -732,10 +792,15 @@
         revealCard(c, p, it.cat, "turn");
         s.turn.count++;
         if (it.cat === "profession") s.turn.needProf = false;
+        stir(c);
         return;
       }
       case "done": {
-        if (s.phase === "reveal" && s.turn && s.turn.pid === pid) { nextTurn(c); return; }
+        if (s.phase === "reveal" && s.turn && s.turn.pid === pid) {
+          // "I'm done" never opens a card for you: only your own choice or a turn timer does
+          if (s.turn.count < s.turn.required && hiddenCats(P(s, pid)).length) fail("openFirst");
+          nextTurn(c); return;
+        }
         if (s.phase === "defense" && s.defense && s.defense.queue[s.defense.idx] === pid) { nextDefender(c); return; }
         fail("notNow");
         return;
@@ -751,9 +816,9 @@
         checkAllVoted(c);
         return;
       }
-      case "play": playCard(c, pid, it); return;
-      case "react": react(c, pid, it); return;
-      case "nextPlayer": case "startDiscussion": case "startVote": case "closeVote":
+      case "play": playCard(c, pid, it); if (s.turn && s.turn.pid === pid) stir(c); return;
+      case "react": react(c, pid, it); if (s.turn && s.turn.pid === pid) stir(c); return;
+      case "nextPlayer": case "startDiscussion": case "openCard": case "startVote": case "closeVote":
       case "nextRound": case "endDefense": case "closeResult":
         hostStep(c, it.type); return; // host-only: the host wrapper checks who sent it
       case "revengePick": {
@@ -765,6 +830,7 @@
       }
       case "skip": {
         if (s.phase === "end") return;
+        if (it.by === "host" && owes(s)) fail("cardFirst"); // the host's Skip button, not a test or a timer
         if (s.paused) { s.paused = false; s.remaining = null; }
         onTimeout(c);
         return;
@@ -791,7 +857,7 @@
       case "setOnline": {
         const on = !!it.online;
         const has = s.offline.includes(pid);
-        if (on && has) s.offline = s.offline.filter((x) => x !== pid);
+        if (on && has) { s.offline = s.offline.filter((x) => x !== pid); if (s.turn && s.turn.pid === pid) stir(c); }
         if (!on && !has) s.offline.push(pid);
         if (s.phase === "briefing" && !on) {
           const need = s.players.filter((p) => !s.offline.includes(p.id)).map((p) => p.id);
@@ -829,10 +895,19 @@
     }
   }
 
+  // Another player's card can open or swap a card of the player whose turn it is: they never owe the impossible.
+  function settleTurn(s) {
+    if (s.phase !== "reveal" || !s.turn) return;
+    const p = P(s, s.turn.pid);
+    if (p.cards.profession.rev) s.turn.needProf = false;
+    s.turn.required = Math.min(s.turn.required, s.turn.count + hiddenCats(p).length);
+  }
+
   function apply(state, intent, now, rng) {
     const c = { s: clone(state), ev: [], now: now, rng: rng };
     try {
       handle(c, intent || {});
+      settleTurn(c.s);
     } catch (e) {
       if (e && e.bunker) return { state, events: [{ t: "error", to: intent.pid, key: e.key }] };
       throw e;
@@ -874,12 +949,13 @@
     });
     v.reactionTally = tally; // "<target>:<cat>" -> who stamped it, per kind
     v.hostNext = hostNextOf(state);
+    v.hostWait = hostWaitOf(state);
     v.you = viewerId;
     return v;
   }
 
   return {
     CATS, DEFAULTS, makeRng, createGame, apply, viewFor, cardDef, tagsOf,
-    computeSchedule, reproCapable, hiddenCats, hostNextOf, HOST_STEPS, DECK
+    computeSchedule, reproCapable, hiddenCats, hostNextOf, dueAt, IDLE_MS, HOST_STEPS, DECK
   };
 });

@@ -95,5 +95,5 @@
     return plan;
   }
 
-  root.BUNKER_BOTS = { decide };
+  root.BUNKER_BOTS = { decide, speed: SPEED };
 })(typeof window !== "undefined" ? window : globalThis);

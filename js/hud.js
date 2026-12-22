@@ -182,10 +182,36 @@
       ${v.vote.mine && !v.paused ? `<p class="vote-hint" data-k="vote-hint">${esc(t("voteChange"))}</p>` : ""}`;
   }
 
+  /* ---------- the host's words, the same on both screens ---------- */
+  const missing = (v) => (v.hostWait && v.hostWait.kind === "vote" ? v.hostWait.ids.filter((id) => id !== v.you) : []);
+  function hostLabel(v) {
+    const n = v.hostNext, early = n.kind === "closeVote" && v.hostWait && v.hostWait.ids.length;
+    if (n.kind === "endDefense" && n.pid === v.you) return t("doneTalking");
+    return t("next_" + (early ? "closeVoteEarly" : n.kind), n.pid ? { name: nameOf(v, n.pid) } : undefined);
+  }
+  // who the game is waiting for, so the host sees it before pressing
+  function hostNote(v) {
+    const w = v.hostWait;
+    let text = "";
+    if (w && w.kind === "card" && w.pid !== v.you) text = t("waitCardFor", { name: nameOf(v, w.pid) });
+    else if (missing(v).length && !(v.vote.candidates.includes(v.you) && !v.vote.mine && !meOf(v).out)) text = t("stillVoting", { names: I.names(missing(v).map((id) => nameOf(v, id))) });
+    else if (w && w.kind === "cards") text = t("waitCards");
+    return text ? `<p class="host-note" data-k="host-note">${esc(text)}</p>` : "";
+  }
+  const canSkip = (v) => !(v.hostWait && v.hostWait.kind === "card"); // timers on: no skipping over a card that is still to be chosen
+  const turnLeft = (v) => (v.turn.required > 1 ? t("turnLeft", { i: v.turn.count + 1, n: v.turn.required }) : "");
+
+  // At the 3D table half the name tags can be outside the picture, so the numbers are repeated here.
+  function tallyLine(v) {
+    if (v.phase !== "vote" || !v.vote || !v.vote.counts) return "";
+    const rows = Object.entries(v.vote.counts).filter(([id, n]) => n && id !== v.you).sort((a, b) => b[1] - a[1]);
+    return rows.length ? `<ul class="vote-nums" data-k="vote-nums" aria-label="${esc(t("tallyTitle"))}">${rows.map(([id, n]) => `<li><span>${esc(nameOf(v, id))}</span><b>${n}</b></li>`).join("")}</ul>` : "";
+  }
+
   /* ---------- the status plate ---------- */
   function plate(app, ch) {
     const v = app.view, me = meOf(v), isHost = v.you === v.meta.hostId, timed = v.settings.timers;
-    let text = "", btns = "", hold = false;
+    let text = "", btns = "", hold = false, left2 = "";
     const N = (id) => nameOf(v, id), left = (v.sched[v.round - 1] || 0) - v.done;
     if (ch && ch.kind === "play") {
       const card = I.action(ch.card).name;
@@ -201,7 +227,7 @@
       text = t(ch.kind === "vote" ? "voteFor" : "revengeFor", { name: N(ch.marked) });
       btns = btn("confirm", t(ch.kind === "vote" ? "castVote" : "revengeDo"), "pl-stop") + btn("unmark", t("cancel"));
     } else if (v.phase === "reveal" && v.turn) {
-      if (turnOpen(v)) { text = t(v.turn.needProf ? "turnProfession" : "turnCard"); hold = true; }
+      if (turnOpen(v)) { text = t(v.turn.needProf ? "turnProfession" : "turnCard"); left2 = turnLeft(v); hold = true; }
       else if (v.turn.pid === v.you) { text = t("turnTalk"); if (!isHost || timed) btns = btn("done", t("doneTalking"), "pl-go"); }
       else text = t(v.turn.count < v.turn.required ? "theirTurn" : "theirTalk", { name: N(v.turn.pid) });
     } else if (v.phase === "discuss") text = left > 0 ? t(left === 1 ? "talkVoteOne" : "talkVote", { n: left }) : t("talkNoVote");
@@ -215,15 +241,19 @@
     } else if (v.phase === "revenge" && v.revenge) text = ch ? t("revengeTap") : t("revengeWaiting", { name: N(v.revenge.pid) });
     if (v.paused) text = t("paused");
     let host = "";
-    if (isHost && timed) host = `<div class="host-ctl" data-k="host" role="group" aria-label="${esc(t("hostBadge"))}">${btn("hostSkip", t("skip"), "pl-s")}${btn("hostAdd", t("addTime"), "pl-s")}${btn(v.paused ? "hostResume" : "hostPause", t(v.paused ? "resume" : "pause"), "pl-s")}</div>`;
-    else if (isHost && v.hostNext && !(hold && (ch || v.phase === "reveal"))) host = `<div class="host-ctl" data-k="host" role="group" aria-label="${esc(t("hostBadge"))}">${btn("hostNext", t("next_" + v.hostNext.kind), ch && ch.kind === "vote" && !v.vote.mine ? "" : "pl-go", { intent: v.hostNext.intent })}</div>`;
+    if (isHost && timed) host = `<div class="host-ctl" data-k="host" role="group" aria-label="${esc(t("hostBadge"))}">${canSkip(v) ? btn("hostSkip", t("skip"), "pl-s") : ""}${btn("hostAdd", t("addTime"), "pl-s")}${btn(v.paused ? "hostResume" : "hostPause", t(v.paused ? "resume" : "pause"), "pl-s")}</div>`;
+    else if (isHost && v.hostNext && !(hold && (ch || v.phase === "reveal"))) {
+      const kind = v.hostNext.kind, quietly = kind === "openCard" || (ch && ch.kind === "vote" && !v.vote.mine);
+      host = `<div class="host-ctl" data-k="host" role="group" aria-label="${esc(t("hostBadge"))}">${btn("hostNext", hostLabel(v), quietly ? "" : "pl-go", { intent: v.hostNext.intent })}</div>`;
+    }
+    if (isHost && !(hold && ch)) host = hostNote(v) + host;
     // the same choice for the keyboard and for screen readers: names that appear when the focus reaches them
     const picks = ch && !ch.marked ? `<div class="picks" data-k="picks" role="group" aria-label="${esc(t("chooseTarget"))}">${ch.cands.filter((id) => id !== v.you).map((id) => btn("mark", N(id), "pl-s", { id })).join("")}</div>` : "";
     // somebody else's turn needs no words: the camera and their name tag say it (screen readers still hear it)
     const quiet = !v.paused && !ch && v.phase === "reveal" && v.turn && v.turn.pid !== v.you;
     return `<section class="status ${me.out ? "is-out" : ""} ${hold ? "is-you" : ""}" data-k="plate">
-      ${voteLines(v)}
-      <p class="status-main ${quiet ? "is-quiet" : ""}" aria-live="polite">${me.out ? `<b class="outs">${esc(t("stampRejected"))}</b>` : ""}${esc(text)}</p>
+      ${voteLines(v)}${tallyLine(v)}
+      <p class="status-main ${quiet ? "is-quiet" : ""}" aria-live="polite">${me.out ? `<b class="outs">${esc(t("stampRejected"))}</b>` : ""}${esc(text)}${left2 ? ` <b class="turn-left">${esc(left2)}</b>` : ""}</p>
       ${picks}${btns ? `<div class="status-actions">${btns}</div>` : ""}${host}
     </section>`;
   }
@@ -234,14 +264,14 @@
     const v = app.view, me = meOf(v), id = v.result.target, isHost = v.you === v.meta.hostId, timed = v.settings.timers;
     const tl = Object.entries(v.result.tally || {}).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
     const recount = me && !me.out && me.action && !me.action.used && me.action.id === "revote" && !v.paused;
-    const host = !isHost ? "" : timed ? btn("hostSkip", t("skip"), "pl-s") + btn(v.paused ? "hostResume" : "hostPause", t(v.paused ? "resume" : "pause"), "pl-s") : v.hostNext ? btn("hostNext", t("next_" + v.hostNext.kind), "pl-stop pl-wide", { intent: v.hostNext.intent }) : "";
+    const host = !isHost ? "" : timed ? (canSkip(v) ? btn("hostSkip", t("skip"), "pl-s") : "") + btn(v.paused ? "hostResume" : "hostPause", t(v.paused ? "resume" : "pause"), "pl-s") : v.hostNext ? btn("hostNext", hostLabel(v), "pl-stop pl-wide", { intent: v.hostNext.intent }) : "";
     return `<section class="ballot" data-k="ballot" aria-labelledby="verdict-h">
-      <div class="ballot-paper">
+      <div class="ballot-paper ${(id === v.you ? t("verdictYou") : nameOf(v, id)).split(" ").some((w) => w.length > 11) ? "is-long" : ""}">
         <div class="ballot-pic">${stamp(t("stampRejected"), "stamp-ballot" + (app.anim.has("verdict") ? " is-new" : ""))}</div>
         <h2 id="verdict-h" aria-live="assertive"><b>${esc(id === v.you ? t("verdictYou") : nameOf(v, id))}</b> <span>${esc(t(id === v.you ? "verdictYouLine" : "verdictLine"))}</span></h2>
         ${tl.length ? `<ul class="ballot-list ${tl.length > 3 ? "is-two" : ""}" aria-label="${esc(t("tallyTitle"))}">${tl.map(([pid, n]) => `<li><span>${esc(nameOf(v, pid))}</span><span class="tals" aria-hidden="true">${strokes(n)}</span><em>${n}</em></li>`).join("")}</ul>` : ""}
       </div>
-      ${host ? "" : `<p class="ballot-wait">${esc(t("resultWindow"))}${timed ? ` <span data-timer class="inline-timer"></span>` : ""}</p>`}
+      ${host ? "" : `<p class="ballot-wait">${esc(t(isHost && !timed ? "waitCards" : "resultWindow"))}${timed ? ` <span data-timer class="inline-timer"></span>` : ""}</p>`}
       ${recount || host ? `<div class="ballot-btns">${recount ? btn("playNow", t("playCard") + ": " + I.action("revote").name, "pl-go") : ""}${host}</div>` : ""}
     </section>`;
   }
@@ -266,5 +296,5 @@
     return C.card(a ? { cat: "action", label: t("cat_action"), text: a.name } : { cat: x.cat, label: x.label, text: x.value });
   }
 
-  root.BUNKER_HUD = { voteLines, ICON, bigCard, render, choice, fit, canReveal, ghost };
+  root.BUNKER_HUD = { voteLines, hostLabel, hostNote, canSkip, turnLeft, ICON, bigCard, render, choice, fit, canReveal, ghost };
 })(window);

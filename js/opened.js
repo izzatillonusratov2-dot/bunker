@@ -39,9 +39,11 @@
     if (box.hidden) next();
     else if (until - Date.now() > SHORT) wait(SHORT);
   }
+  // the turn can reach you while a card is still up
+  function mine(on) { if (box && !box.hidden && on) box.classList.add("is-through"); }
   function clear() {
     line = [];
     if (box) next();
   }
-  root.BUNKER_OPENED = { show, clear };
+  root.BUNKER_OPENED = { show, mine, clear };
 })(window);

@@ -232,7 +232,7 @@
   function hostNextButton(v) {
     if (!v.hostNext) return "";
     return `<div class="host-ctl" role="group" aria-label="${esc(t("hostBadge"))}">
-        <button type="button" class="btn btn-primary" data-act="hostNext" data-intent="${esc(v.hostNext.intent)}">${esc(t("next_" + v.hostNext.kind))}</button>
+        <button type="button" class="btn btn-primary" data-act="hostNext" data-intent="${esc(v.hostNext.intent)}">${esc(root.BUNKER_HUD.hostLabel(v))}</button>
       </div>`;
   }
 
@@ -244,9 +244,11 @@
     let main = "", sub = "", btn = "";
     const left = (v.sched[v.round - 1] || 0) - v.done;
     if (v.phase === "reveal" && v.turn) {
-      if (v.turn.pid === v.you) {
-        main = t("yourTurn");
-        sub = "";
+      if (v.turn.pid === v.you && v.turn.count < v.turn.required) {
+        main = t(v.turn.needProf ? "turnProfession" : "turnCard");
+        sub = root.BUNKER_HUD.turnLeft(v);
+      } else if (v.turn.pid === v.you) {
+        main = t("turnTalk");
         btn = `<button type="button" class="btn btn-primary" data-act="done">${esc(t("doneTalking"))}</button>`;
       } else {
         main = t("theirTurn", { name: nameOf(v, v.turn.pid) });
@@ -276,7 +278,7 @@
     if (v.paused) sub = t("paused");
     const timed = v.settings.timers;
     const hostCtl = isHost && v.phase !== "end" ? (timed ? `<div class="host-ctl" role="group" aria-label="${esc(t("hostBadge"))}">
-        <button type="button" class="btn btn-small" data-act="hostSkip">${esc(t("skip"))}</button>
+        ${root.BUNKER_HUD.canSkip(v) ? `<button type="button" class="btn btn-small" data-act="hostSkip">${esc(t("skip"))}</button>` : ""}
         <button type="button" class="btn btn-small" data-act="hostAdd">${esc(t("addTime"))}</button>
         <button type="button" class="btn btn-small" data-act="${v.paused ? "hostResume" : "hostPause"}">${esc(t(v.paused ? "resume" : "pause"))}</button>
       </div>` : hostNextButton(v)) : "";
@@ -288,7 +290,7 @@
       <div class="status-actions">${btn}
         <button type="button" class="btn btn-small drawer-btn" data-act="drawer" aria-controls="bunker" aria-expanded="${!!app.ui.drawer}">${esc(t(app.ui.drawer ? "closeDrawer" : "openDrawer"))}</button>
       </div>
-      ${hostCtl}
+      ${isHost ? root.BUNKER_HUD.hostNote(v) : ""}${hostCtl}
     </section>`;
   }
 
@@ -348,7 +350,7 @@
           ${stamp(t("stampRejected"), "stamp-xl" + (app.anim.has("verdict") ? " stamp-slam" : ""))}
         </div>
         <p class="result-line">${esc(t("excludedLine", { name: p.name }))}</p>
-        <p class="result-sub">${esc(t("resultWindow"))}${v.settings.timers ? ` <span data-timer class="inline-timer"></span>` : ""}</p>
+        <p class="result-sub">${esc(t(v.you === v.meta.hostId && !v.settings.timers && !v.hostNext ? "waitCards" : "resultWindow"))}${v.settings.timers ? ` <span data-timer class="inline-timer"></span>` : ""}</p>
         ${tl.length ? `<div class="tally"><p class="tally-h">${esc(t("tallyTitle"))}</p><ul>${tl.map((x) => `<li><span>${esc(nameOf(v, x.id))}</span><span class="tally-n">${esc(t("votesN", { n: x.n }))}</span></li>`).join("")}</ul></div>` : ""}
         ${canRevote ? `<button type="button" class="btn btn-primary" data-act="playNow">${esc(t("playCard"))}: ${esc(I.action("revote").name)}</button>` : ""}
         ${v.you === v.meta.hostId ? (v.settings.timers ? `<div class="host-ctl overlay-ctl" role="group" aria-label="${esc(t("hostBadge"))}">

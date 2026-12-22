@@ -224,7 +224,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     for (const { n, s } of list) {
       if (!s || state !== "shut") { n.style.visibility = "hidden"; continue; }
       headOf(s); here.y += .235; const p = toScreen(here), w = n.offsetWidth, h = n.offsetHeight, x = clamp(p.x - w / 2, 4, Math.max(4, box.w - w - 4)); let y = p.y - h;
-      if (s.walk < .3) for (let i = 0; i < 4; i++) { const o = taken.find((o) => x < o.x + o.w + 2 && o.x < x + w + 2 && y < o.y + o.h + 2 && o.y < y + h + 2); if (!o) break; y = o.y - h - 3; }
+      if (s.walk < .3) for (let i = 0; i < 12; i++) { const o = taken.find((o) => x < o.x + o.w + 2 && o.x < x + w + 2 && y < o.y + o.h + 2 && o.y < y + h + 2); if (!o) break; y = o.y - h - 3; }
       taken.push({ x, y, w, h }); n.style.visibility = "visible"; n.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     }
   }

@@ -173,8 +173,10 @@
           if (H.players.length < minPlayers) return errorTo(pid, "needMoreErr");
           const seed = (Math.random() * 4294967295) >>> 0;
           rng = E.makeRng(seed);
-          const seats = H.players.map((p) => ({ id: p.id, name: p.name }));
-          H.game = E.createGame(seats, H.settings, rng);
+          const seats = H.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot }));
+          // ?botspeed=N (tests) also shortens the pause for special cards before the host may move on
+          const speed = (root.BUNKER_BOTS && root.BUNKER_BOTS.speed) || 1;
+          H.game = E.createGame(seats, Object.assign({}, H.settings, { resultTime: E.DEFAULTS.resultTime / speed }), rng);
           H.players.forEach((p) => { if (!p.online && !p.bot) H.game = E.apply(H.game, { type: "setOnline", pid: p.id, online: false }, Date.now(), rng).state; });
           broadcast([{ t: "start" }]);
           return;
@@ -188,10 +190,10 @@
         }
         case "skip": case "addTime": case "pause": case "resume": {
           if (!isHost) return;
-          applyGame({ type: intent.type });
+          applyGame(intent.type === "skip" ? { type: "skip", pid, by: "host" } : { type: intent.type });
           return;
         }
-        case "nextPlayer": case "startDiscussion": case "startVote": case "closeVote":
+        case "nextPlayer": case "startDiscussion": case "openCard": case "startVote": case "closeVote":
         case "nextRound": case "endDefense": case "closeResult": {
           if (!isHost) return;
           applyGame({ type: intent.type, pid });
@@ -275,7 +277,9 @@
         if (p.bot || p.id === H.hostId || !p.online) return;
         if (now - p.lastSeen > OFFLINE_MS) setOnline(p, false);
       });
-      if (H.game && H.game.deadline != null && !H.game.paused && now >= H.game.deadline) applyGame({ type: "tick" });
+      if (!H.game || H.game.paused) return;
+      const due = E.dueAt(H.game);
+      if ((H.game.deadline != null && now >= H.game.deadline) || (due != null && now >= due)) applyGame({ type: "tick" });
     }
     function heartbeat() {
       H.conns.forEach((pid, connId) => { if (pid) H.net.send(connId, { t: "ping", now: Date.now() }); });
