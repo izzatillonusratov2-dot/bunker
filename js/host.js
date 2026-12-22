@@ -28,6 +28,9 @@
       net: null,
       timers: [],
       botTimers: new Map(),
+      botSees: new Map(), // what each waiting bot was looking at
+      said: [], // the bots' lines used in this game
+      spoke: 0,
       destroyed: false,
       voice: {} // playerId -> { muted, n }: who is in the voice room
     };
@@ -36,7 +39,7 @@
     if (opts.restore) {
       const r = opts.restore;
       H.code = r.code; H.hostId = r.hostId; H.players = r.players.map((p) => Object.assign({}, p, { online: true, lastSeen: Date.now() }));
-      H.settings = Object.assign({ timers: false }, r.settings); H.game = r.game; H.rngState = r.rngState;
+      H.settings = Object.assign({ timers: false }, r.settings); H.game = r.game; H.rngState = r.rngState; H.said = r.said || [];
       if (H.game) { rng = E.makeRng(1); rng.setState(r.rngState); }
     } else {
       H.hostId = "h-" + Net.randomId(5);
@@ -49,7 +52,7 @@
         const data = {
           code: H.code, hostId: H.hostId, local: H.local, settings: H.settings,
           players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot })),
-          game: H.game, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
+          game: H.game, said: H.said, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
         };
         localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       } catch (e) { /* storage full or blocked */ }
@@ -116,14 +119,27 @@
     /* ---------- engine ---------- */
     function applyGame(intent) {
       if (!H.game) return null;
+      const before = H.game;
       const r = E.apply(H.game, intent, Date.now(), rng);
       const changed = r.state !== H.game;
       H.game = r.state;
       const errs = r.events.filter((e) => e.t === "error");
       errs.forEach((e) => { if (e.to) errorTo(e.to, e.key); });
       const rest = r.events.filter((e) => e.t !== "error");
-      if (changed) broadcast(rest);
+      if (changed) { broadcast(rest); botTalk(before, rest, intent); }
       return r;
+    }
+
+    /* ---------- what the bots say: the line goes out as an id, each player reads their own language ---------- */
+    function botTalk(before, events, intent) {
+      const B = root.BUNKER_BOTS;
+      if (!B || !B.line || !H.game) return;
+      const l = B.line(before, H.game, { events, intent, said: H.said });
+      if (!l || (!l.urgent && Date.now() - H.spoke < 4000 / B.speed)) return;
+      H.spoke = Date.now();
+      H.said.push(l.id);
+      H.players.filter((p) => !p.bot).forEach((p) => post(p.id, { t: "say", pid: l.pid, id: l.id }));
+      save();
     }
 
     /* ---------- intents ---------- */
@@ -177,6 +193,8 @@
           const seats = H.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot }));
           // ?botspeed=N (tests) also shortens the pause for special cards before the host may move on
           const speed = (root.BUNKER_BOTS && root.BUNKER_BOTS.speed) || 1;
+          H.said = [];
+          if (root.BUNKER_BOTS && root.BUNKER_BOTS.reset) root.BUNKER_BOTS.reset();
           H.game = E.createGame(seats, Object.assign({}, H.settings, { resultTime: E.DEFAULTS.resultTime / speed }), rng);
           H.players.forEach((p) => { if (!p.online && !p.bot) H.game = E.apply(H.game, { type: "setOnline", pid: p.id, online: false }, Date.now(), rng).state; });
           broadcast([{ t: "start" }]);
@@ -288,20 +306,27 @@
 
     /* ---------- bots ---------- */
     function scheduleBots() {
-      if (!H.game || !root.BUNKER_BOTS) return;
+      const B = root.BUNKER_BOTS;
+      if (!H.game || !B) return;
       H.players.forEach((p) => {
-        if (!p.bot || H.botTimers.has(p.id)) return;
-        const view = E.viewFor(H.game, p.id);
-        const plan = root.BUNKER_BOTS.decide(view, p.id);
+        if (!p.bot) return;
+        const view = E.viewFor(H.game, p.id), sees = B.situation ? B.situation(view, p.id) : "";
+        if (H.botTimers.has(p.id)) {
+          if (H.botSees.get(p.id) === sees) return;
+          clearTimeout(H.botTimers.get(p.id)); // something new is on the table: the wait starts again
+          H.botTimers.delete(p.id);
+        }
+        const plan = B.decide(view, p.id);
         if (!plan) return;
         const t = setTimeout(() => {
           H.botTimers.delete(p.id);
-          if (H.destroyed || !H.game) return;
+          if (H.destroyed || !H.game || !root.BUNKER_BOTS) return;
           const fresh = root.BUNKER_BOTS.decide(E.viewFor(H.game, p.id), p.id);
           if (fresh) handleIntent(p.id, fresh.intent);
           scheduleBots();
         }, plan.delay);
         H.botTimers.set(p.id, t);
+        H.botSees.set(p.id, sees);
       });
     }
 

@@ -208,6 +208,7 @@
     const myVote = v.vote && v.vote.mine === p.id;
     const known = CAT_ORDER.filter((c) => p.cards[c] && p.cards[c].rev);
     const peeks = (v.peeks || []).filter((x) => x.target === p.id);
+    const said = root.BUNKER_SAY.current();
     const mini = CAT_ORDER.map((c) => card({ cat: c, card: p.cards[c], capacity: v.capacity, size: "mini", key: p.id + c, anim: app.anim.has("c:" + p.id + ":" + c) })).join("");
     const extras = (p.extra || []).filter(Boolean);
     const act = p.action && !p.action.hidden ? p.action : null;
@@ -218,6 +219,7 @@
         <span class="badges">${badgesFor(v, p)}</span>
         <span class="prow-count">${esc(t("cardsOpen", { n: openCount }))}</span>
       </button>
+      ${said && said.pid === p.id ? `<p class="said-line" aria-live="polite">${esc(said.text)}</p>` : ""}
       ${!expanded && known.length ? `<ul class="prow-known">${known.map((c) => `<li><span class="prow-last-cat">${esc(t("cat_" + c))}:</span> ${esc(I.value(c, p.cards[c], { capacity: v.capacity }))}</li>`).join("")}</ul>` : ""}
       ${expanded ? `<div class="prow-cards">${mini}</div>` : ""}
       ${expanded ? reactions(v, p, known) : ""}

@@ -432,9 +432,10 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
       const p = view.players.find((x) => x.id === s.pid), r = view.meta.roster.find((x) => x.id === s.pid), voted = view.phase === "vote" && view.vote && view.vote.voted.includes(s.pid), count = view.phase === "vote" && view.vote && view.vote.counts ? view.vote.counts[s.pid] : undefined;
       const key = [r ? r.name : p.name, s.out, s.off, s.pid === active, voted, safe(s), picking && picking.cands.includes(s.pid), picking && picking.marked === s.pid, seen === s.pid, count, I.lang].join("/");
       if (key === s.key) continue;
-      s.key = key; s.tag.textContent = "";
+      s.key = key; s.tag.textContent = ""; s.tag.dataset.pid = s.pid;
       s.tag.className = "tag3" + (s.out ? " is-out" : s.pid === active ? " is-turn" : "") + (s.off ? " is-off" : "") + (voted ? " has-voted" : "") + (picking && !s.out && picking.cands.includes(s.pid) ? " can-pick" : "") + (picking && picking.marked === s.pid ? " is-marked" : "") + (seen === s.pid ? " is-seen" : "");
       text(s.tag, "tag3-name", r ? r.name : p.name);
+      if (r && r.bot) text(s.tag, "tag3-bot", I.t("botBadge"));
       if (s.out) text(s.tag, "tag3-stamp", I.t("stampRejected"));
       if (s.off) text(s.tag, "tag3-note", I.t("offlineBadge"));
       if (safe(s)) text(s.tag, "tag3-note", I.t("immuneBadge"));

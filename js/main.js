@@ -514,6 +514,7 @@
       return;
     }
     if (msg.t === "voice" || msg.t === "rtc") { Voice.onMessage(msg); return; }
+    if (msg.t === "say") { if (app.view && app.view.players) root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(app.view, msg.pid), () => { if (!app.in3d) render(); }); return; }
     if (msg.t === "toast") { toast(t(msg.key, msg.vars)); return; }
     if (msg.t === "error") {
       if (msg.fatal) { leaveRoom(false); app.formError = msg.key; app.screen = "landing"; render(); return; }
@@ -527,6 +528,7 @@
   // whatever no longer fits the moment is put away
   function tidy(prev) {
     const v = app.view, ui = app.ui;
+    if (!v.players || v.phase === "end") root.BUNKER_SAY.clear();
     if (!v.players || QUIET.includes(v.phase)) root.BUNKER_OPENED.clear();
     else root.BUNKER_OPENED.mine(v.phase === "reveal" && !!v.turn && v.turn.pid === v.you);
     if (v.phase === "lobby") { if (!v.roster.some((p) => p.id === ui.mark)) ui.mark = null; return; }

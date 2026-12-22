@@ -90,7 +90,7 @@
     const host = v.you === v.hostId, mark = app.ui.mark, few = v.roster.length <= 4;
     return `<ol class="roster-list guests ${v.roster.length > 8 ? "is-many" : few ? "is-few" : ""}" data-k="guests" aria-label="${esc(t("playersCount", { n: v.roster.length, max: v.max }))}">${v.roster.map((p) => {
       const note = [p.isHost ? t("hostBadge") : "", p.id === v.you ? t("youBadge") : "", p.online ? "" : t("offlineBadge")].filter(Boolean), can = host && !p.isHost;
-      const cls = `tag3 ${p.id === v.you ? "is-me" : ""} ${p.isHost ? "is-boss" : ""} ${p.online ? "" : "is-off"} ${mark === p.id ? "is-marked" : ""}`, inner = `<span class="tag3-name">${esc(p.name)}</span>${note.length ? `<span class="tag3-note">${esc(note.join(", "))}</span>` : ""}`;
+      const cls = `tag3 ${p.id === v.you ? "is-me" : ""} ${p.isHost ? "is-boss" : ""} ${p.online ? "" : "is-off"} ${mark === p.id ? "is-marked" : ""}`, inner = `<span class="tag3-name">${esc(p.name)}</span>${p.bot ? `<span class="tag3-bot">${esc(t("botBadge"))}</span>` : ""}${note.length ? `<span class="tag3-note">${esc(note.join(", "))}</span>` : ""}`;
       return `<li class="roster-row" data-k="g-${esc(p.id)}">${can ? `<button type="button" class="${cls}" data-guest="${esc(p.id)}" data-act="guest" data-id="${esc(p.id)}" aria-pressed="${mark === p.id}">${inner}</button>` : `<span class="${cls}" data-guest="${esc(p.id)}">${inner}</span>`}</li>`;
     }).join("")}</ol>`;
   }
