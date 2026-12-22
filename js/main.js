@@ -9,6 +9,7 @@
   const UI = root.BUNKER_UI;
   const I = root.BUNKER_I18N;
   const Snd = root.BUNKER_SOUND;
+  const Stay = root.BUNKER_STAY;
   const t = I.t;
 
   const params = new URLSearchParams(location.search);
@@ -20,7 +21,7 @@
     screen: "landing", view: null, offset: 0, role: null, host: null, client: null,
     code: null, name: load("bunker-name") || "", local: LOCAL, dev: DEV,
     prefillCode: (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4),
-    formError: null, goneKey: null, savedHost: null,
+    formError: null, goneKey: null, savedHost: null, net: null, elsewhere: null, // net: what is happening to the connection
     ui: { expanded: new Set(), drawer: false, selected: null, sheet: null, rulesOpen: false,
       tab: null, lift: null, turned: null, play: null, mark: null, menu: false, drag: null, // over the 3D table: open thing (table, news, bunker), lifted card, card just turned, special card being aimed, marked person
       see: null, look: null, cat: "profession", log: false, found: null, inked: {}, set: false }, // whose cards you read, which of them is up close, the category on the cloth, the log in the menu, the room just found, cards just stamped
@@ -68,6 +69,7 @@
   let lastKey = null;
   function render() {
     app.wide = root.innerWidth >= 1024;
+    Stay.awake(app.screen === "room");
     const key = screenKey();
     app.in3d = (key === "game" || key === "end") && (t3.state === "loading" || t3.state === "on");
     app.door = key !== "game" && key !== "end";
@@ -517,12 +519,14 @@
     if (msg.t === "say") { if (app.view && app.view.players) root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(app.view, msg.pid), () => { if (!app.in3d) render(); }); return; }
     if (msg.t === "toast") { toast(t(msg.key, msg.vars)); return; }
     if (msg.t === "error") {
-      if (msg.fatal) { leaveRoom(false); app.formError = msg.key; app.screen = "landing"; render(); return; }
+      if (msg.fatal) { refused(msg.key); return; }
       toast(t(msg.key), "is-error");
       return;
     }
-    if (msg.t === "kicked") { goneTo("errKicked"); return; }
-    if (msg.t === "bye") { goneTo("errHostLeft"); return; }
+    if (msg.t === "kicked") { forgetSeat(); goneTo("errKicked"); return; }
+    if (msg.t === "bye") { forgetSeat(); goneTo("errHostLeft"); return; }
+    if (msg.t === "elsewhere") { const at = { code: app.code, name: app.name }; goneTo("errElsewhere"); app.elsewhere = at; render(); return; }
+    if (msg.t === "away") { lost("away"); return; }
   }
 
   // whatever no longer fits the moment is put away
@@ -629,7 +633,7 @@
     me: () => app.view && (app.view.you || (app.view.meta && app.view.meta.you)),
     name(id) { const v = app.view, r = v && ((v.meta && v.meta.roster) || v.roster || []).find((p) => p.id === id); return r ? r.name : "?"; },
     changed() { if (app.view) render(); },
-    say(text) { toast(text, "is-error", 7000); },
+    say(text, calm) { toast(text, calm ? "" : "is-error", 7000); },
     levels(levels, members) {
       const live = Object.keys(members).length > 0, self = app.view && app.view.you;
       if (t3.api) t3.api.live(live);
@@ -650,101 +654,196 @@
   function createRoom(name, restore) {
     app.role = "host";
     app.screen = "connecting";
+    app.formError = null;
     render();
     const code = restore ? restore.code : Net.randomCode();
     app.code = code;
+    hostBack = restore ? Date.now() : 0;
     app.host = Host.createHost({
       code, name, token: tokenFor(code), local: LOCAL, dev: DEV, restore,
-      onLocal: onMessage,
-      onReady(c) { app.code = c; setUrl(c); sstore("bunker-host-tab", c); wake(); },
-      onFatal(key) { leaveRoom(false); app.formError = key; app.screen = "landing"; render(); }
+      onLocal(msg) { onMessage(msg); if (msg.t === "view") afterView(); },
+      onReady(c) { app.code = c; setUrl(c); sstore("bunker-host-tab", c); holdRoom(c); },
+      onStatus(key) { hostStatus = key; setNet(key); if (!app.view) render(); },
+      onFatal(key) { leaveRoom(false, true); app.formError = key; app.screen = "landing"; render(); }
     });
   }
+  let hostBack = 0, hostStatus = null, freeRoom = null;
+  // while this page runs the room, another tab of this browser can see that it does
+  const roomLock = (code) => "bunker-host-" + code;
+  function holdRoom(code) {
+    if (freeRoom || !navigator.locks) return;
+    navigator.locks.request(roomLock(code), { ifAvailable: true }, (lock) => (lock ? new Promise((done) => { freeRoom = done; }) : null)).catch(() => {});
+  }
+  async function roomHeld(code) {
+    try { return !!navigator.locks && (await navigator.locks.query()).held.some((l) => l.name === roomLock(code)); } catch (e) { return false; }
+  }
 
-  /* ---------- joining ---------- */
-  let conn = null, lastMsg = 0, watchdog = null, pinger = null, retryUntil = 0, retryTimer = null, joined = false;
+  /* ---------- joining, and staying joined ---------- */
+  const TAB = Net.randomId(6), GIVE_UP_MS = 30 * 60000, SEAT_MS = 6 * 3600 * 1000, PAUSES = [600, 1000, 2000, 4000, 7000, 10000];
+  let conn = null, gen = 0, lastMsg = 0, watchdog = null, pinger = null, retryTimer = null, probeTimer = null, joined = false, attemptAt = 0, watched = 0;
+  let down = null; // while the line is gone or silent: { since, tries, why }
   let joinMode = "fresh";
+  // a seat in this room not long ago: worth waiting for, the host may only be away
+  const seatRecent = (code) => Date.now() - Number(load("bunker-seen-" + code) || 0) < SEAT_MS;
+  const forgetSeat = () => { try { localStorage.removeItem("bunker-seen-" + app.code); } catch (e) { /* */ } };
+
+  function setNet(key, brief) {
+    app.net = key;
+    Stay.line(key && app.screen !== "connecting" ? t(key, { code: app.code }) : "", brief); // on the way in the door says it
+  }
+  function netKey() {
+    if (navigator.onLine === false) return "netOff";
+    if (down.why === "errDirect") return "netDirect";
+    if (down.why === "errServer") return "netServer";
+    return down.why === "lost" && down.tries < 3 ? "netRe" : "netAway";
+  }
+  function back() {
+    if (!down) return;
+    down = null;
+    setNet("netBack", 2500);
+  }
   function joinRoom(code, name, mode) {
     joinMode = mode || "fresh";
     app.role = "client";
     app.code = code;
+    app.name = name;
     app.screen = "connecting";
+    app.formError = null;
+    down = null;
     render();
     joined = false;
-    connect(code, name, true);
-  }
-  function connect(code, name, firstTry) {
-    if (conn) { try { conn.close(); } catch (e) { /* */ } }
-    conn = Net.join(code, {
-      onOpen() {
-        joined = true;
-        lastMsg = Date.now();
-        retryUntil = 0;
-        conn.send({ t: "hello", name, token: tokenFor(code, joinMode) });
-        joinMode = "rejoin";
-        setUrl(code);
-        wake();
-      },
-      onData(msg) {
-        lastMsg = Date.now();
-        if (msg && msg.t === "ping") { conn.send({ t: "ping" }); return; }
-        if (msg && msg.t === "pong") return;
-        onMessage(msg);
-      },
-      onClose() { lost(code, name); },
-      onError(key) {
-        if (firstTry && !joined) { leaveRoom(false); app.formError = key; app.screen = "landing"; render(); return; }
-        lost(code, name);
-      }
-    }, LOCAL);
-    app.client = conn;
+    connect();
     clearInterval(pinger);
     pinger = setInterval(() => { if (conn && joined) conn.send({ t: "ping" }); }, 3000);
     clearInterval(watchdog);
-    watchdog = setInterval(() => { if (joined && Date.now() - lastMsg > 10000) { joined = false; lost(code, name); } }, 1000);
+    watched = Date.now();
+    watchdog = setInterval(watch, 1000);
   }
-  function lost(code, name) {
-    if (app.role !== "client" || app.screen === "gone" || app.screen === "landing") return;
-    if (!retryUntil) { retryUntil = Date.now() + 90000; toast(t("errLost"), "is-error", 6000); }
-    if (Date.now() > retryUntil) { goneTo("errHostLeft"); return; }
+  /** The host turned us away, or there is nothing to join. */
+  function refused(key) {
+    const code = app.code;
+    leaveRoom(false);
+    app.formError = key; app.prefillCode = code; app.screen = "landing";
+    render();
+  }
+  function connect() {
+    const code = app.code, name = app.name, g = ++gen, mine = () => g === gen && app.role === "client";
+    if (conn) { try { conn.close(); } catch (e) { /* */ } }
+    joined = false; attemptAt = Date.now();
+    conn = Net.join(code, {
+      onOpen() {
+        if (!mine()) return;
+        joined = true;
+        lastMsg = Date.now();
+        const was = load("bunker-token-" + code), token = tokenFor(code, joinMode);
+        conn.send({ t: "hello", name, token, was: was !== token ? was : undefined, tab: TAB });
+        joinMode = "rejoin";
+        setUrl(code);
+      },
+      onData(msg) {
+        if (!mine() || !msg) return;
+        lastMsg = Date.now();
+        clearTimeout(probeTimer); probeTimer = null;
+        if (msg.t === "ping") conn.send({ t: "ping" });
+        if (msg.t === "view") { onMessage(msg); if (mine()) { store("bunker-seen-" + code, String(Date.now())); back(); afterView(); } return; }
+        if (msg.t === "ping" || msg.t === "pong") { if (app.view && down) back(); return; }
+        onMessage(msg);
+      },
+      onClose() { if (mine()) lost("lost"); },
+      onError(key) {
+        if (!mine()) return;
+        if (!app.view && !down && !seatRecent(code)) { refused(key); return; }
+        lost(key);
+      }
+    }, LOCAL);
+    app.client = conn;
+  }
+  /** The line is gone: close it for good and try again, with longer pauses, never two at once. */
+  function lost(why) {
+    if (app.role !== "client") return;
+    if (!down) down = { since: Date.now(), tries: 0 };
+    if (Date.now() - down.since > GIVE_UP_MS) { goneTo("errHostGone"); return; }
+    gen++; joined = false; attemptAt = 0;
+    if (conn) { try { conn.close(); } catch (e) { /* */ } }
+    clearTimeout(probeTimer); probeTimer = null;
+    down.why = why; down.tries++;
+    setNet(netKey());
+    if (!app.view) render();
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => { if (app.role === "client") connect(code, name, false); }, 3000);
+    retryTimer = setTimeout(() => { retryTimer = null; if (app.role === "client") connect(); }, PAUSES[Math.min(down.tries, PAUSES.length) - 1]);
+  }
+  /** Is the line still alive? Ask, and give it a moment. */
+  function probe() {
+    if (probeTimer || !joined) return;
+    const asked = Date.now();
+    lastMsg = Math.max(lastMsg, asked - 6000);
+    conn.send({ t: "ping" });
+    probeTimer = setTimeout(() => { probeTimer = null; if (lastMsg < asked) lost("lost"); }, 3000);
+  }
+  function watch() {
+    const now = Date.now(), slept = now - watched > 5000;
+    watched = now;
+    if (!joined) return;
+    if (slept) { probe(); return; } // the silence was ours
+    if (now - lastMsg > 22000) lost("away");
+    else if (now - lastMsg > 9000 && !down && app.view) { down = { since: now, tries: 0, why: "away" }; setNet(netKey()); }
+  }
+  /** The page is looked at again, or the internet is back. */
+  function wake() {
+    if (app.role === "host" && app.host) { if (app.net === "netOff" && navigator.onLine !== false) setNet(hostStatus || "netBack", hostStatus ? 0 : 2500); app.host.wake(); return; }
+    if (app.role !== "client") return;
+    if (joined) probe();
+    else if (!attemptAt || Date.now() - attemptAt > 4000) { clearTimeout(retryTimer); if (down) down.tries = Math.min(down.tries, 1); connect(); }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wake(); });
+  root.addEventListener("pageshow", (e) => { if (e.persisted) wake(); });
+  root.addEventListener("online", wake);
+  root.addEventListener("offline", () => {
+    if (app.role === "client" && !down) down = { since: Date.now(), tries: 0, why: "lost" }; // so that the line is taken away again
+    if (app.role) setNet("netOff");
+  });
+  root.addEventListener("pagehide", () => { if (app.role === "host" && app.host) app.host.away(); });
+
+  let voiceAsked = false;
+  /** After each view: what the host's line says while friends come back, and voice after a reload. */
+  function afterView() {
+    const v = app.view, me = v && (v.you || (v.meta && v.meta.you));
+    if (!me) return;
+    if (!voiceAsked) { voiceAsked = true; Voice.resume(app.code); }
+    if (app.role !== "host" || hostStatus || !hostBack) return;
+    const gone = ((v.meta && v.meta.roster) || v.roster).filter((p) => !p.online && !p.bot).length;
+    if (gone && Date.now() - hostBack < 30000) { app.net = "netHostWait"; Stay.line(t("netHostWait", { n: gone }), 30000 - (Date.now() - hostBack)); }
+    else { hostBack = 0; if (app.net === "netHostWait") setNet(gone ? null : "netBack", 2500); }
   }
 
-  function leaveRoom(notify) {
-    Voice.stop();
+  function leaveRoom(notify, keep) {
+    Voice.stop(!keep);
     root.BUNKER_OPENED.clear();
-    clearInterval(pinger); clearInterval(watchdog); clearTimeout(retryTimer);
+    clearInterval(pinger); clearInterval(watchdog); clearTimeout(retryTimer); clearTimeout(probeTimer); probeTimer = retryTimer = null;
+    gen++; joined = false; down = null;
     if (app.role === "client" && conn) {
-      if (notify) conn.send({ t: "leave" });
+      if (notify) { conn.send({ t: "leave" }); forgetSeat(); }
       const c = conn;
       setTimeout(() => { try { c.close(); } catch (e) { /* */ } }, 100);
     }
-    if (app.role === "host" && app.host) app.host.close();
-    conn = null; app.client = null; app.host = null; app.role = null;
+    if (app.role === "host" && app.host) app.host.close(keep);
+    if (freeRoom) { freeRoom(); freeRoom = null; }
+    conn = null; app.client = null; app.host = null; app.role = null; voiceAsked = false; hostStatus = null; hostBack = 0;
+    setNet(null);
     close3d("off"); document.body.classList.remove("is-3d");
     if (h3.api && h3.api.state !== "shut" || h3.out) closeHall("off");
     app.scene = app.fin = null; app.out = false; after = []; body.classList.remove("is-leaving", "is-hall", "is-outside"); hatchEl.style.cssText = ""; Snd.muffle(false);
     app.ui.set = app.ui.menu = false; app.view = null; app.ui.sheet = null; app.ui.tab = app.ui.see = app.ui.look = app.ui.found = app.ui.lift = app.ui.turned = app.ui.play = app.ui.mark = null; app.ui.selected = null; app.ui.expanded.clear();
-    retryUntil = 0;
     Snd.ambient("lobby");
-    unwake();
     setUrl(null);
   }
   function goneTo(key) {
     leaveRoom(false);
     app.goneKey = key;
+    app.elsewhere = null;
     app.screen = "gone";
     render();
   }
-
-  /* ---------- wake lock ---------- */
-  let lock = null;
-  async function wake() {
-    try { if (navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } } catch (e) { lock = null; }
-  }
-  function unwake() { try { if (lock) lock.release(); } catch (e) { /* */ } lock = null; }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && app.screen === "room") wake(); });
 
   /* ---------- actions from the UI ---------- */
   function readName() {
@@ -766,13 +865,15 @@
       app.formError = null;
       joinRoom(code, n);
     },
-    resumeHost() { const s = Host.savedHost(); if (s) createRoom(s.players.find((p) => p.id === s.hostId).name, s); },
-    copyLink() {
-      const link = inviteLink();
-      const done = () => toast(t("linkCopied"));
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => fallbackCopy(link, done));
-      else fallbackCopy(link, done);
+    async resumeHost() {
+      const s = Host.savedHost();
+      if (!s) return;
+      if (await roomHeld(s.code)) { app.formError = "errHostTab"; render(); return; }
+      createRoom(s.players.find((p) => p.id === s.hostId).name, s);
     },
+    playHere() { const e = app.elsewhere; if (e) joinRoom(e.code, e.name, "rejoin"); },
+    copyHere() { copy(location.href); },
+    copyLink() { copy(inviteLink()); },
     setting(d) {
       const s = Object.assign({}, app.view.settings);
       if (["actions", "events", "timers"].includes(d.k)) s[d.k] = d.v === "true"; else s[d.k] = Number(d.v);
@@ -794,7 +895,7 @@
       app.screen = "landing"; app.formError = null; app.savedHost = null;
       render();
     },
-    toStart() { app.screen = "landing"; app.formError = null; app.savedHost = Host.savedHost(); render(); },
+    toStart() { if (app.role) leaveRoom(false); app.screen = "landing"; app.formError = null; app.savedHost = Host.savedHost(); render(); },
     skipScene() { cutScene(); },
     finNext() { const all = F.steps(app), n = all[all.indexOf(app.fin.step) + 1]; if (n) goPage(n); if (!["seal"].includes(n)) Snd.flip(); render(); focusOn(".fin-btns .pl, .peep"); },
     finGo(d) { goPage(d.v, true); Snd.flip(); render(); focusOn(".fin-btns .pl"); },
@@ -938,6 +1039,11 @@
   document.addEventListener("keydown", () => { byKey = true; }, true);
   document.addEventListener("pointerdown", () => { byKey = false; }, true);
   function focusOn(sel) { const n = byKey && sel && el.querySelector(sel); if (n) n.focus({ preventScroll: true }); }
+  function copy(link) {
+    const done = () => toast(t("linkCopied"));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => fallbackCopy(link, done));
+    else fallbackCopy(link, done);
+  }
   function fallbackCopy(text, done) {
     const ta = document.createElement("textarea");
     ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -990,15 +1096,25 @@
   document.documentElement.lang = I.lang;
   const saved = Host.savedHost();
   if (saved && !!saved.local !== LOCAL) app.savedHost = null; else app.savedHost = saved;
-  if (app.savedHost && app.prefillCode === app.savedHost.code && sload("bunker-host-tab") === app.savedHost.code) {
-    const me = app.savedHost.players.find((p) => p.id === app.savedHost.hostId);
-    createRoom(me ? me.name : app.name, app.savedHost);
-  } else if (app.prefillCode.length === 4 && app.name && (sload("bunker-token-" + app.prefillCode) || (load("bunker-token-" + app.prefillCode) && !(app.savedHost && app.savedHost.code === app.prefillCode)))) {
-    joinRoom(app.prefillCode, app.name, "rejoin");
-  } else {
+  const code = app.prefillCode, mine = app.savedHost && app.savedHost.code === code;
+  function landingBoot() {
     render();
-    const n = document.getElementById(app.name ? "code" : "name");
-    if (n && !app.prefillCode && app.name) { /* leave focus alone on return visits */ }
-    else if (n && app.prefillCode) { const nm = document.getElementById("name"); if (nm && !app.name) nm.focus(); }
+    const n = document.getElementById("name");
+    if (n && code && !app.name) n.focus();
   }
+  // back into the seat without a press: the host whose page was reloaded or thrown away, then everybody else
+  // a friend's own seat: this tab's, or the one the phone kept. Where the room's host lives in this browser too, only this tab's counts
+  const seat = code.length === 4 && app.name && (sload("bunker-token-" + code) || (!mine && load("bunker-token-" + code)));
+  const own = mine && sload("bunker-host-tab") === code;
+  if (mine && (own || !sload("bunker-token-" + code))) {
+    roomHeld(code).then((held) => {
+      if (!held) createRoom((app.savedHost.players.find((p) => p.id === app.savedHost.hostId) || app).name, app.savedHost);
+      else if (own) { app.formError = "errHostTab"; landingBoot(); }
+      else if (seat) joinRoom(code, app.name, "rejoin");
+      else landingBoot();
+    });
+    render();
+  } else if (seat) {
+    joinRoom(code, app.name, "rejoin");
+  } else landingBoot();
 })(window);

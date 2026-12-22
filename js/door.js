@@ -73,12 +73,18 @@
   }
 
   /* ---------- the screens ---------- */
+  // inside Telegram or Instagram the microphone and the screen lock fail: say where to open it instead
+  function inApp() {
+    const at = root.BUNKER_STAY.inApp();
+    return at ? `<div class="inapp plate"><p>${esc(t(at.ios ? "inAppIos" : "inAppAndroid", { app: at.app }))}</p>${btn("copyHere", t("copyLink"), "pl-s", null, ICON.link)}</div>` : "";
+  }
   function landing(app) {
     const invited = app.prefillCode && app.prefillCode.length === 4, saved = app.savedHost;
     const code = `<div class="door-join"><label class="pl pl-in"><span class="sr">${esc(t("roomCode"))}</span><input id="code" name="code" maxlength="4" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="${esc(t("codeShort"))}" value="${esc(app.prefillCode || "")}" enterkeyhint="go"></label>${btn("join", t("join"), invited ? "pl-go" : "")}</div>`;
     const create = btn("create", t("createRoom"), invited ? "" : "pl-go door-main");
     return `<main class="door-low landing ${invited ? "is-invited" : ""}" id="main"><h1 class="sr">${esc(t("title"))}. ${esc(t("tagline"))}</h1>
       ${app.formError ? line(t(app.formError), "is-error").replace("<p ", `<p role="alert" id="form-error" `) : line(app.local ? t("localMode") : t("tagline"))}
+      ${inApp()}
       <form class="door-form" id="intake" autocomplete="off" novalidate>
         ${saved ? btn("resumeHost", t("returnToRoom", { code: saved.code }), "door-wide") : ""}
         <label class="pl pl-in door-name"><span class="sr">${esc(t("yourName"))}</span><input id="name" name="name" maxlength="24" placeholder="${esc(t("yourName"))}" value="${esc(app.name || "")}" autocomplete="nickname" enterkeyhint="go"></label>
@@ -119,8 +125,9 @@
         ${v.you === v.meta.hostId && v.hostNext ? btn("hostNext", t("next_begin"), "", { intent: v.hostNext.intent }) : ""}
       </div>${btn("skipType", t("skipBriefing"), "pl-s briefing-skip")}</div></main>`;
   }
-  const wait = (text) => `<main class="door-low is-wait" id="main"><p class="door-line" role="status">${esc(text)}</p></main>`;
-  const gone = (app) => `<main class="door-low gone" id="main"><h1 class="door-line is-error">${esc(t(app.goneKey || "errHostLeft"))}</h1><div class="door-form">${btn("toStart", t("backToStart"), "pl-go door-main")}</div></main>`;
+  // the way in. When it takes long, the line says why (the same words the small line would show) and there is a way back
+  const wait = (app) => `<main class="door-low is-wait" id="main"><p class="door-line" role="status">${esc(t(app.net || "connecting", { code: app.code }))}</p>${app.net ? `<div class="door-form">${btn("toStart", t("backToStart"), "door-main")}</div>` : ""}</main>`;
+  const gone = (app) => `<main class="door-low gone" id="main"><h1 class="door-line is-error">${esc(t(app.goneKey || "errHostLeft"))}</h1><div class="door-form">${app.elsewhere ? btn("playHere", t("playHere"), "pl-go door-main") : ""}${btn("toStart", t("backToStart"), app.elsewhere ? "" : "pl-go door-main")}</div></main>`;
 
   function render(app) {
     const v = app.view;
@@ -128,7 +135,7 @@
     if (app.screen === "landing") return top(app, null) + landing(app);
     if (app.screen === "gone") return top(app, null) + gone(app);
     if (app.screen === "room" && v && v.phase === "lobby") return top(app, v) + lobby(app);
-    return top(app, null) + wait(t("connecting"));
+    return top(app, null) + wait(app);
   }
   /** What is painted on the door now. */
   const sign = (app) => (app.screen === "room" && app.view ? app.view.code || (app.view.meta && app.view.meta.code) : app.screen === "connecting" ? app.code : app.screen === "landing" && app.prefillCode.length === 4 ? app.prefillCode : "") || t("title").toUpperCase();

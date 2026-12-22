@@ -12,6 +12,9 @@
   const MAX_PLAYERS = 12;
   const SAVE_KEY = "bunker-host";
   const OFFLINE_MS = 10000;
+  const AWAY_MS = 15000;    // on top of that: how long the game waits for somebody it is waiting for
+  const RESTORE_MS = 30000; // after a reload of the host: how long everybody has to come back
+  const SLEPT_MS = 5000;    // a longer hole between two ticks means the page was asleep
 
   function createHost(opts) {
     // opts: { code, name, token, local, dev, onLocal(msg), restore }
@@ -20,13 +23,14 @@
       code: opts.code,
       local: !!opts.local,
       hostId: null,
-      players: [], // {id, name, token, online, bot, lastSeen}
+      players: [], // {id, name, token, online, bot, lastSeen, offAt}
       settings: { timers: false, turnTime: 60, discussTime: 120, actions: true, events: true },
       game: null,
       rngState: null,
       conns: new Map(), // connId -> playerId
       net: null,
       timers: [],
+      tabs: new Map(), // connId -> which open page it is
       botTimers: new Map(),
       botSees: new Map(), // what each waiting bot was looking at
       said: [], // the bots' lines used in this game
@@ -38,9 +42,15 @@
 
     if (opts.restore) {
       const r = opts.restore;
-      H.code = r.code; H.hostId = r.hostId; H.players = r.players.map((p) => Object.assign({}, p, { online: true, lastSeen: Date.now() }));
+      H.code = r.code; H.hostId = r.hostId;
+      // the friends are not connected yet: they show as away until they say hello
+      H.players = r.players.map((p) => { const here = p.bot || p.id === r.hostId; return Object.assign({}, p, { online: here, lastSeen: Date.now(), offAt: here || p.kicked ? null : Date.now() + RESTORE_MS }); });
       H.settings = Object.assign({ timers: false }, r.settings); H.game = r.game; H.rngState = r.rngState; H.said = r.said || [];
-      if (H.game) { rng = E.makeRng(1); rng.setState(r.rngState); }
+      if (H.game) {
+        rng = E.makeRng(1); rng.setState(r.rngState);
+        H.game = E.apply(H.game, { type: "slept", ms: Date.now() - r.savedAt }, Date.now(), rng).state;
+        H.game = E.apply(H.game, { type: "setOnline", pid: H.hostId, online: true }, Date.now(), rng).state;
+      }
     } else {
       H.hostId = "h-" + Net.randomId(5);
       H.players.push({ id: H.hostId, name: opts.name, token: opts.token, online: true, bot: false, lastSeen: Date.now() });
@@ -51,7 +61,7 @@
       try {
         const data = {
           code: H.code, hostId: H.hostId, local: H.local, settings: H.settings,
-          players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot })),
+          players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot, kicked: p.kicked })),
           game: H.game, said: H.said, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
         };
         localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -218,7 +228,7 @@
           applyGame({ type: intent.type, pid });
           return;
         }
-        case "tick": case "setOnline": return; // engine-internal, never from a client
+        case "tick": case "setOnline": case "slept": return; // engine-internal, never from a client
         default: {
           if (!H.game) return;
           applyGame(it);
@@ -241,67 +251,100 @@
       if (msg.t === "intent") handleIntent(pid, msg.intent);
       if (msg.t === "voice" || msg.t === "rtc") voiceIn(pid, msg);
       if (msg.t === "leave") {
-        H.conns.delete(connId);
+        H.conns.delete(connId); H.tabs.delete(connId);
         voiceOut(pid);
         if (!H.game) { H.players = H.players.filter((x) => x.id !== pid); broadcast(); }
-        else setOnline(p, false);
+        else setOnline(p, false, true);
       }
     }
     function onClose(connId) {
       const pid = H.conns.get(connId);
-      H.conns.delete(connId);
+      H.conns.delete(connId); H.tabs.delete(connId);
       if (!pid) return;
       const still = Array.from(H.conns.values()).includes(pid);
       const p = P(pid);
       if (p && !still) setOnline(p, false);
     }
+    function turnAway(connId, key) { H.net.send(connId, { t: "error", key, fatal: true }); H.net.drop(connId); }
     function hello(connId, msg) {
       const name = String(msg.name || "").trim().slice(0, 24);
-      const token = String(msg.token || "").slice(0, 64);
-      let p = token ? H.players.find((x) => x.token && x.token === token && !x.bot) : null;
-      if (p && p.id === H.hostId) p = null; // the host seat can't be claimed remotely
+      const token = String(msg.token || "").slice(0, 64), was = String(msg.was || "").slice(0, 64), tab = String(msg.tab || "").slice(0, 24);
+      const seat = (k) => (k ? H.players.find((x) => x.token && x.token === k && !x.bot) : null);
+      let p = seat(token);
+      if (p && p.id === H.hostId) return turnAway(connId, "errHostTab"); // the host seat can't be claimed remotely
+      if (!p) {
+        // the tab was closed and the code typed in again: the phone still knows its old seat
+        const old = seat(was);
+        if (old && old.id !== H.hostId && (!old.online || old.name === name)) { p = old; p.token = token; }
+      }
       if (p) {
-        H.conns.set(connId, p.id);
+        // one seat, one page: the newest wins and the older one is told to stop
+        H.conns.forEach((owner, c) => {
+          if (owner !== p.id || c === connId) return;
+          if (H.tabs.get(c) !== tab) H.net.send(c, { t: "elsewhere" });
+          H.net.drop(c); H.conns.delete(c); H.tabs.delete(c);
+        });
+        H.conns.set(connId, p.id); H.tabs.set(connId, tab);
         p.lastSeen = Date.now();
         if (name) p.name = name;
-        setOnline(p, true, true);
-        toast(p.id, "reconnected");
-        sendTo(p.id);
         delete H.voice[p.id]; // a reloaded page has no microphone; one that only lost the line says so again
+        setOnline(p, true, true);
         voiceList();
         return;
       }
-      if (H.game) { H.net.send(connId, { t: "error", key: "errStarted", fatal: true }); H.net.drop(connId); return; }
-      if (H.players.length >= MAX_PLAYERS) { H.net.send(connId, { t: "error", key: "errFull", fatal: true }); H.net.drop(connId); return; }
-      if (!name) { H.net.send(connId, { t: "error", key: "errName", fatal: true }); H.net.drop(connId); return; }
+      if (H.game) return turnAway(connId, "errStarted");
+      if (H.players.length >= MAX_PLAYERS) return turnAway(connId, "errFull");
+      if (!name) return turnAway(connId, "errName");
       p = { id: "p-" + Net.randomId(5), name, token, online: true, bot: false, lastSeen: Date.now() };
       H.players.push(p);
-      H.conns.set(connId, p.id);
+      H.conns.set(connId, p.id); H.tabs.set(connId, tab);
       broadcast();
       post(p.id, { t: "voice", members: H.voice });
     }
+    /** Does the game stand still until this person does something? */
+    function waitedFor(p) {
+      const g = H.game;
+      if (!g || g.settings.timers) return false;
+      if (g.phase === "reveal") return !!g.turn && g.turn.pid === p.id;
+      if (g.phase === "defense") return !!g.defense && g.defense.queue[g.defense.idx] === p.id;
+      if (g.phase === "event") return !!g.event && g.event.stage === "ask" && g.event.pid === p.id;
+      if (g.phase === "vote") return !!g.vote && !g.vote.votes[p.id];
+      return g.phase === "revenge" && !!g.revenge && g.revenge.pid === p.id;
+    }
+    /** now: they said goodbye. Otherwise a locked phone gets a while before the game goes on without it. */
     function setOnline(p, on, force) {
+      if (on) p.offAt = null;
       if (p.online === on && !force) return;
       p.online = on;
       if (!on) voiceOut(p.id);
-      if (H.game) applyGame({ type: "setOnline", pid: p.id, online: on });
+      if (!on && !force && waitedFor(p)) p.offAt = Date.now() + AWAY_MS;
+      else if (H.game) applyGame({ type: "setOnline", pid: p.id, online: on });
       broadcast();
     }
 
     /* ---------- timers ---------- */
     function tick() {
       if (H.destroyed) return;
-      const now = Date.now();
+      const now = Date.now(), hole = now - ticked;
+      ticked = now;
+      // the host's phone slept: it has not heard anybody, that is not their silence
+      if (hole > SLEPT_MS) {
+        H.players.forEach((p) => { p.lastSeen = now; if (p.offAt) p.offAt += hole; });
+        if (H.game && !H.game.paused) applyGame({ type: "slept", ms: hole });
+      }
       H.players.forEach((p) => {
-        if (p.bot || p.id === H.hostId || !p.online) return;
-        if (now - p.lastSeen > OFFLINE_MS) setOnline(p, false);
+        if (p.bot || p.id === H.hostId) return;
+        if (p.offAt && now >= p.offAt) { p.offAt = null; if (H.game) applyGame({ type: "setOnline", pid: p.id, online: false }); }
+        if (p.online && now - p.lastSeen > OFFLINE_MS) setOnline(p, false);
       });
       if (!H.game || H.game.paused) return;
       const due = E.dueAt(H.game);
       if ((H.game.deadline != null && now >= H.game.deadline) || (due != null && now >= due)) applyGame({ type: "tick" });
     }
+    let ticked = Date.now();
     function heartbeat() {
       H.conns.forEach((pid, connId) => { if (pid) H.net.send(connId, { t: "ping", now: Date.now() }); });
+      if (ready) save(); // a reload knows how long the page was gone
     }
 
     /* ---------- bots ---------- */
@@ -331,21 +374,29 @@
     }
 
     /* ---------- start ---------- */
+    let ready = false, again = null;
+    const status = (key) => opts.onStatus && opts.onStatus(key);
+    // a room that existed is never given up: the connection server may need a moment to let the old page go
+    function later(attempt) {
+      clearTimeout(again);
+      again = setTimeout(() => { if (!H.destroyed) startNet(attempt + 1); }, Math.min(10000, 1500 + attempt * 1000));
+    }
     function startNet(attempt) {
+      if (H.net) H.net.close();
       H.net = Net.host(H.code, {
         onOpen() {
+          ready = true;
+          status(null);
           opts.onReady && opts.onReady(H.code);
           broadcast();
         },
         onConnect, onData, onClose,
+        onSignal(up) { status(up ? null : "netServer"); },
+        onUnreachable() { opts.onLocal && opts.onLocal({ t: "error", key: "errGuestDirect" }); },
         onError(key) {
-          if (key === "idTaken") {
-            if (opts.restore && attempt < 8) { setTimeout(() => startNet(attempt + 1), 2500); return; }
-            if (!opts.restore && attempt < 5) { H.code = Net.randomCode(); startNet(attempt + 1); return; }
-            opts.onFatal && opts.onFatal("errNetwork");
-            return;
-          }
-          opts.onFatal && opts.onFatal(key);
+          if (opts.restore) { status(key === "idTaken" ? "netHostOpening" : "netServer"); later(attempt); return; }
+          if (key === "idTaken" && attempt < 5) { H.code = Net.randomCode(); startNet(attempt + 1); return; }
+          opts.onFatal && opts.onFatal(key === "idTaken" ? "errServer" : key);
         }
       }, H.local);
     }
@@ -359,13 +410,23 @@
       intent(intent) { handleIntent(H.hostId, intent); },
       refresh() { sendTo(H.hostId); },
       voice(msg) { voiceIn(H.hostId, msg); },
-      close() {
+      /** The page is looked at again, or the internet is back. */
+      wake() {
+        if (H.destroyed) return;
+        tick(); heartbeat();
+        if (!ready) { clearTimeout(again); startNet(1); } else if (H.net.check) H.net.check();
+      },
+      /** The page is about to go away (reload, closed tab): the friends start waiting at once. */
+      away() { save(); H.conns.forEach((pid, connId) => H.net.send(connId, { t: "away" })); },
+      /** keep: the room is not closed, only this page stops running it. */
+      close(keep) {
         H.destroyed = true;
-        H.conns.forEach((pid, connId) => H.net && H.net.send(connId, { t: "bye" }));
+        clearTimeout(again);
+        if (!keep) H.conns.forEach((pid, connId) => H.net && H.net.send(connId, { t: "bye" }));
         H.timers.forEach(clearInterval);
         H.botTimers.forEach(clearTimeout);
         setTimeout(() => H.net && H.net.close(), 150);
-        try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ }
+        if (!keep) clearSaved();
       },
       _debug: H
     };

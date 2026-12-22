@@ -7,13 +7,18 @@
  * The smaller player id makes the offer. n is new with every join, so a reload gets a fresh connection.
  *
  *   BUNKER_VOICE.init({ send, me, name, changed, say, levels })
- *   join(), toggle(), leave(), stop(), onMessage(msg), buttons(inGame), state()
+ *   join(), toggle(), leave(), stop(forget), resume(code), onMessage(msg), buttons(inGame), state()
+ * Without a microphone you are in voice all the same and only listen. A microphone that a call, a headset
+ * or the system takes away is taken again by itself. After a reload resume() joins again.
  */
 (function (root) {
   "use strict";
   const I = root.BUNKER_I18N, Net = root.BUNKER_NET, Snd = root.BUNKER_SOUND, t = I.t;
   const DEAF_MS = 15000, RETRY_MS = 10000, TALK = 0.08;
 
+  const MIC_WANT = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+  const KEY = "bunker-voice";
+  let room = "", devices = null, taking = false, quietTrack = false;
   let hooks = null, joined = false, joining = false, muted = false, stream = null, ctx = null, mine = null, n = 0, timer = null;
   let members = {};
   const peers = new Map(); // playerId -> { pc, n, audio, meter, queue, chain, since, told, restarted, again }
@@ -51,7 +56,8 @@
     const pc = new RTCPeerConnection({ iceServers: Net.iceServers() });
     p = { pc, n: members[id] && members[id].n, audio: null, meter: null, queue: [], chain: Promise.resolve(), since: Date.now(), told: false, restarted: false, again: null };
     peers.set(id, p);
-    stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
+    if (stream) stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
+    else if (me() < id) pc.addTransceiver("audio", { direction: "recvonly" }); // only listening
     pc.onicecandidate = (e) => { if (e.candidate && peers.get(id) === p) note(id, { c: e.candidate.toJSON() }); };
     pc.ontrack = (e) => {
       const src = e.streams[0] || new MediaStream([e.track]);
@@ -117,7 +123,7 @@
   const dropAll = () => Array.from(peers.keys()).forEach(drop);
 
   // a phone may refuse to start sound by itself: the next touch starts it
-  function play(audio) { const x = audio.play(); if (x && x.catch) x.catch(() => {}); }
+  function play(audio) { const x = audio.play(); if (x && x.catch) x.catch((e) => { if (e && e.name === "NotAllowedError") hooks.say(t("voiceTap")); }); }
   ["pointerdown", "keydown", "touchend"].forEach((ev) => root.addEventListener(ev, () => {
     if (!joined) return;
     if (ctx && ctx.state === "suspended") ctx.resume();
@@ -151,44 +157,120 @@
     else if (msg.t === "rtc") onNote(msg.from, msg.data);
   }
 
+  /* ---------- the microphone ---------- */
+  // remembered for this tab and this room, so a reload comes back into voice
+  function remember() { try { if (joined) sessionStorage.setItem(KEY, room + (muted && stream ? " muted" : "")); } catch (e) { /* */ } }
+  function forget() { try { sessionStorage.removeItem(KEY); } catch (e) { /* */ } }
+  const why = (e) => { const x = e && e.name; return x === "NotAllowedError" || x === "SecurityError" ? "voiceListen" : x === "NotFoundError" || x === "OverconstrainedError" ? "voiceListenNone" : "voiceListenBusy"; };
+  const track = () => stream && stream.getAudioTracks()[0];
+  function follow(tr) {
+    tr.onended = () => { if (track() === tr) retake(); };
+    tr.onmute = () => { if (track() !== tr || quietTrack) return; quietTrack = true; hooks.say(t("voicePaused")); };
+    tr.onunmute = () => { if (track() !== tr || !quietTrack) return; quietTrack = false; hooks.say(t("voiceResumed"), true); };
+  }
+  function use(got) {
+    if (stream) stream.getTracks().forEach((tr) => { tr.onended = tr.onmute = tr.onunmute = null; tr.stop(); });
+    stream = got;
+    if (mine) mine.node.disconnect();
+    mine = got ? meter(got) : null;
+    if (got) { got.getAudioTracks().forEach((tr) => { tr.enabled = !muted; }); follow(track()); }
+  }
+  const ask = () => root.navigator.mediaDevices.getUserMedia(MIC_WANT);
+
+  /** A new microphone in the same connections. */
+  async function retake() {
+    if (!joined || taking) return;
+    taking = true;
+    const turn = n;
+    let got = null, error = null;
+    // the old one is let go first: an iPhone gives only one
+    if (stream) stream.getTracks().forEach((tr) => { tr.onended = tr.onmute = tr.onunmute = null; tr.stop(); });
+    try { got = await ask(); } catch (e) { error = e; }
+    taking = false;
+    if (!joined || turn !== n) { if (got) got.getTracks().forEach((tr) => tr.stop()); return; }
+    const fresh = got && got.getAudioTracks()[0];
+    let unsent = false;
+    peers.forEach((p) => {
+      const s = p.pc.getTransceivers().find((x) => x.sender.track || x.sender.wasMic);
+      if (s) { s.sender.wasMic = true; s.sender.replaceTrack(fresh || null).catch(() => {}); }
+      else if (fresh) unsent = true;
+    });
+    quietTrack = false;
+    if (got) use(got);
+    else { use(null); muted = true; hooks.say(t(why(error))); }
+    // a connection made without a microphone has no way to send: everybody connects again
+    if (unsent) { dropAll(); n = Date.now(); }
+    remember();
+    tell();
+    hooks.changed();
+  }
+  const inputs = async () => { try { return (await root.navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput").map((d) => d.deviceId).sort().join(); } catch (e) { return ""; } };
+  async function changedDevices() {
+    if (!joined) return;
+    const now = await inputs();
+    if (now === devices) return;
+    devices = now;
+    retake(); // headphones went in or out, or a microphone appeared
+  }
+  if (root.navigator.mediaDevices && root.navigator.mediaDevices.addEventListener) root.navigator.mediaDevices.addEventListener("devicechange", changedDevices);
+  // back on the page: sound on again, a lost microphone taken again, broken lines offered anew
+  function wake() {
+    if (!joined || document.visibilityState !== "visible") return;
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+    peers.forEach((p, id) => {
+      if (p.audio && p.audio.paused) play(p.audio);
+      if (me() < id && ["failed", "disconnected"].includes(p.pc.connectionState)) offer(id, p, true);
+    });
+    const tr = track();
+    if (tr && tr.readyState === "ended") retake();
+  }
+  document.addEventListener("visibilitychange", wake);
+  root.addEventListener("online", wake);
+
   /* ---------- the button ---------- */
-  async function join() {
+  async function join(quiet) {
     if (joined || joining) return;
     const media = root.navigator.mediaDevices;
     if (!media || !media.getUserMedia) { hooks.say(t(root.isSecureContext ? "voiceFail" : "voiceInsecure")); return; }
     if (!root.RTCPeerConnection) { hooks.say(t("voiceFail")); return; }
     joining = true;
     // made inside the press, so phones let it run
-    try { ctx = ctx || new (root.AudioContext || root.webkitAudioContext)(); ctx.resume(); } catch (e) { ctx = null; }
+    try { ctx = ctx || new (root.AudioContext || root.webkitAudioContext)(); ctx.resume().catch(() => {}); } catch (e) { ctx = null; }
     const asked = n = Date.now();
-    try {
-      const got = await media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (!joining || asked !== n) { got.getTracks().forEach((tr) => tr.stop()); return; }
-      stream = got;
-    } catch (e) {
-      joining = false;
-      const name = e && e.name;
-      hooks.say(t(name === "NotAllowedError" || name === "SecurityError" ? "voiceBlocked" : name === "NotFoundError" || name === "OverconstrainedError" ? "voiceNoMic" : "voiceFail"));
-      return;
-    }
-    joining = false; joined = true; muted = false;
-    mine = meter(stream);
+    let got = null;
+    try { got = await ask(); }
+    catch (e) { if (joining && asked === n) hooks.say(t(why(e))); } // no microphone: listen all the same
+    if (!joining || asked !== n) { if (got) got.getTracks().forEach((tr) => tr.stop()); return; }
+    joining = false; joined = true; muted = !got || !!quiet; quietTrack = false;
+    if (got) use(got);
+    devices = await inputs();
     Snd.duck(true);
+    remember();
     run();
     tell();
     hooks.changed();
   }
   function toggle() {
     if (!joined) return join();
+    if (!stream) { muted = false; return retake(); }
     muted = !muted;
     stream.getAudioTracks().forEach((tr) => { tr.enabled = !muted; });
+    remember();
     tell();
     hooks.changed();
+  }
+  /** After a reload: join again if this tab was in this room's voice. */
+  function resume(code) {
+    room = code;
+    let was = null;
+    try { was = sessionStorage.getItem(KEY); } catch (e) { /* */ }
+    if (was && was.split(" ")[0] === code && !joined) join(was.endsWith(" muted"));
   }
   /** Out of the voice room. The microphone is let go. */
   function leave() {
     if (!joined) return;
     joined = false; muted = false;
+    forget();
     tell();
     close();
     hooks.changed();
@@ -196,15 +278,12 @@
   function close() {
     joining = false; joined = false; muted = false;
     dropAll();
-    if (stream) stream.getTracks().forEach((tr) => tr.stop());
-    stream = null;
-    if (mine) mine.node.disconnect();
-    mine = null;
+    use(null);
     Snd.duck(false);
     run();
   }
-  /** Out of the game altogether. */
-  function stop() { members = {}; close(); }
+  /** Out of the game altogether. keep: the room lives on, this page may come back to it. */
+  function stop(drop_) { members = {}; if (drop_) forget(); close(); }
 
   /* ---------- who is speaking ---------- */
   function look() {
@@ -244,7 +323,7 @@
   }
 
   root.BUNKER_VOICE = {
-    init(h) { hooks = h; }, join, toggle, leave, stop, onMessage, buttons,
+    init(h) { hooks = h; }, join: () => join(), toggle, leave, stop, resume, onMessage, buttons,
     get joined() { return joined; },
     state() { const out = { joined, muted, members, mic: stream ? stream.getTracks().map((x) => x.readyState) : [], peers: {} }; peers.forEach((p, id) => { out.peers[id] = p.pc.connectionState; }); return out; }
   };

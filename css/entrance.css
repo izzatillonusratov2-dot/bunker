@@ -47,6 +47,11 @@ body.is-glass .door-top { justify-content: space-between; }
 #code { text-transform: uppercase; letter-spacing: .22em; text-indent: .22em; }
 #code:placeholder-shown { letter-spacing: normal; text-indent: 0; text-transform: none; }
 
+/* opened inside another app: where to open it instead */
+.inapp { display: grid; gap: 9px; justify-items: center; margin: 0 0 10px; padding: 11px 14px; background: rgba(8, 9, 11, .92); box-shadow: inset 0 0 0 1.5px #fff; }
+.inapp p { margin: 0; font: 600 15.5px/1.3 var(--f); color: #fff; text-align: center; }
+@media (min-width: 1024px) { .inapp { grid-template-columns: 1fr auto; align-items: center; margin-inline: auto; max-width: 720px; } .inapp p { text-align: left; } }
+
 /* ---------- names ---------- */
 .guests { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .guests [data-guest] { visibility: hidden; border: 0; }

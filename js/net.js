@@ -38,7 +38,7 @@
     const ch = new BroadcastChannel("bunker-" + code);
     const conns = new Set();
     const probeId = "probe-" + randomId(4);
-    let closed = false;
+    let closed = false, ready = false;
     ch.onmessage = (e) => {
       const m = e.data || {};
       if (m.to !== "host") return;
@@ -47,8 +47,9 @@
         conns.add(m.from);
         ch.postMessage({ from: "host", to: m.from, type: "accept" });
         h.onConnect && h.onConnect(m.from);
-      } else if (m.type === "data" && conns.has(m.from)) {
-        h.onData && h.onData(m.from, m.data);
+      } else if (m.type === "data") {
+        if (conns.has(m.from)) h.onData && h.onData(m.from, m.data);
+        else if (ready) ch.postMessage({ from: "host", to: m.from, type: "close" }); // a line from before this page was loaded
       } else if (m.type === "close" && conns.has(m.from)) {
         conns.delete(m.from);
         h.onClose && h.onClose(m.from);
@@ -62,7 +63,7 @@
     setTimeout(() => {
       probeCh.close();
       if (taken) { ch.close(); h.onError && h.onError("idTaken"); }
-      else h.onOpen && h.onOpen();
+      else { ready = true; h.onOpen && h.onOpen(); }
     }, 250);
     return {
       send(connId, msg) { if (!closed) ch.postMessage({ from: "host", to: connId, type: "data", data: msg }); },
@@ -96,51 +97,78 @@
   }
 
   function peerHost(code, h) {
-    if (!root.Peer) { setTimeout(() => h.onError && h.onError("errNetwork"), 0); return { send() {}, drop() {}, close() {} }; }
-    const peer = new root.Peer(PREFIX + code, peerOpts());
+    if (!root.Peer) { setTimeout(() => h.onError && h.onError("errServer"), 0); return { send() {}, drop() {}, close() {} }; }
     const conns = new Map();
-    let closed = false, opened = false;
-    peer.on("open", () => { opened = true; h.onOpen && h.onOpen(); });
-    peer.on("connection", (conn) => {
-      const id = conn.connectionId || conn.peer + "-" + randomId(3);
-      conn.on("open", () => { conns.set(id, conn); h.onConnect && h.onConnect(id); });
-      conn.on("data", (d) => { h.onData && h.onData(id, typeof d === "string" ? safeParse(d) : d); });
-      const gone = () => { if (conns.has(id)) { conns.delete(id); h.onClose && h.onClose(id); } };
-      conn.on("close", gone);
-      conn.on("error", gone);
-    });
-    peer.on("disconnected", () => { if (!closed) { try { peer.reconnect(); } catch (e) { /* retry later */ } } });
-    peer.on("error", (e) => {
+    let peer = null, closed = false, opened = false, wait = 1000, timer = null;
+    // the line to the connection server is lost: try again, with longer and longer pauses
+    function later() {
+      clearTimeout(timer);
+      timer = setTimeout(revive, wait);
+      wait = Math.min(wait * 2, 15000);
+    }
+    function revive() {
       if (closed) return;
-      const t = e && e.type;
-      if (t === "unavailable-id") h.onError && h.onError("idTaken");
-      else if (t === "peer-unavailable") { /* a client went away; ignore */ }
-      else if (!opened) h.onError && h.onError("errNetwork");
-    });
+      if (peer.destroyed) make();
+      else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { /* */ } later(); }
+    }
+    function make() {
+      peer = new root.Peer(PREFIX + code, peerOpts());
+      peer.on("open", () => {
+        wait = 1000; clearTimeout(timer);
+        if (opened) { h.onSignal && h.onSignal(true); return; }
+        opened = true; h.onOpen && h.onOpen();
+      });
+      peer.on("connection", (conn) => {
+        const id = conn.connectionId || conn.peer + "-" + randomId(3);
+        let up = false;
+        conn.on("open", () => { up = true; conns.set(id, conn); h.onConnect && h.onConnect(id); });
+        conn.on("data", (d) => { h.onData && h.onData(id, typeof d === "string" ? safeParse(d) : d); });
+        const gone = () => { if (conns.has(id)) { conns.delete(id); h.onClose && h.onClose(id); } };
+        conn.on("close", gone);
+        conn.on("error", () => { if (!up) h.onUnreachable && h.onUnreachable(); gone(); });
+      });
+      peer.on("disconnected", () => { if (!closed && opened) { h.onSignal && h.onSignal(false); later(); } });
+      peer.on("error", (e) => {
+        if (closed) return;
+        const t = e && e.type;
+        if (t === "peer-unavailable") return; // a client went away
+        if (!opened) h.onError && h.onError(t === "unavailable-id" ? "idTaken" : "errServer");
+        else if (t !== "webrtc") later();
+      });
+    }
+    make();
     return {
       send(connId, msg) { const c = conns.get(connId); if (c && c.open) { try { c.send(msg); } catch (e) { /* dropped */ } } },
       drop(connId) { const c = conns.get(connId); if (c) { conns.delete(connId); setTimeout(() => { try { c.close(); } catch (e) { /* */ } }, 300); } },
-      close() { if (closed) return; closed = true; conns.forEach((c) => { try { c.close(); } catch (e) { /* */ } }); try { peer.destroy(); } catch (e) { /* */ } }
+      check() { if (!opened || closed) return; wait = 1000; if (peer.destroyed || peer.disconnected) revive(); },
+      close() { if (closed) return; closed = true; clearTimeout(timer); conns.forEach((c) => { try { c.close(); } catch (e) { /* */ } }); try { peer.destroy(); } catch (e) { /* */ } }
     };
   }
 
+  /* What went wrong, so the player can be told what to do:
+   *   errServer     the connection server does not answer     errNoRoom   nobody has this code
+   *   errHostQuiet  the room is there, the host is silent     errDirect   the two phones can't reach each other */
   function peerJoin(code, h) {
-    if (!root.Peer) { setTimeout(() => h.onError && h.onError("errNetwork"), 0); return { send() {}, close() {} }; }
+    if (!root.Peer) { setTimeout(() => h.onError && h.onError("errServer"), 0); return { send() {}, close() {} }; }
     const peer = new root.Peer(undefined, peerOpts());
-    let conn = null, open = false, closed = false;
+    let conn = null, open = false, closed = false, found = false;
     const fail = (key) => { if (closed) return; closed = true; clearTimeout(timer); try { peer.destroy(); } catch (e) { /* */ } h.onError && h.onError(key); };
-    const timer = setTimeout(() => { if (!open) fail("errNetwork"); }, 15000);
+    // an answer from the host means both sides talked through the server, and only the direct line is missing
+    const why = () => { const pc = conn && conn.peerConnection; return !found ? "errServer" : pc && pc.remoteDescription ? "errDirect" : "errHostQuiet"; };
+    const timer = setTimeout(() => { if (!open) fail(why()); }, 15000);
     peer.on("open", () => {
+      if (conn) return;
+      found = true;
       conn = peer.connect(PREFIX + code, { reliable: true, serialization: "json" });
       conn.on("open", () => { open = true; clearTimeout(timer); h.onOpen && h.onOpen(); });
       conn.on("data", (d) => { h.onData && h.onData(typeof d === "string" ? safeParse(d) : d); });
-      conn.on("close", () => { if (closed) return; closed = true; try { peer.destroy(); } catch (e) { /* */ } h.onClose && h.onClose(); });
-      conn.on("error", () => { if (!open) fail("errNetwork"); });
+      conn.on("close", () => { if (closed) return; if (!open) return fail("errDirect"); closed = true; try { peer.destroy(); } catch (e) { /* */ } h.onClose && h.onClose(); });
+      conn.on("error", () => { if (!open) fail("errDirect"); });
     });
     peer.on("error", (e) => {
       const t = e && e.type;
       if (t === "peer-unavailable") fail("errNoRoom");
-      else if (!open) fail("errNetwork");
+      else if (!open) fail(t === "webrtc" ? "errDirect" : "errServer");
     });
     return {
       send(msg) { if (conn && open && !closed) { try { conn.send(msg); } catch (e) { /* */ } } },

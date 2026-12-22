@@ -1074,6 +1074,15 @@
         c.ev.push({ t: "resumed" });
         return;
       }
+      // the host's own phone slept: nobody could play, so nobody's time ran
+      case "slept": {
+        const ms = Number(it.ms) || 0;
+        if (ms <= 0) return;
+        if (s.deadline != null) s.deadline += ms;
+        if (s.vote && s.vote.cap != null && !s.paused) s.vote.cap += ms;
+        s.since += ms;
+        return;
+      }
       case "setOnline": {
         const on = !!it.online;
         const has = s.offline.includes(pid);
