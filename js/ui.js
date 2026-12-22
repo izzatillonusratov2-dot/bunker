@@ -220,7 +220,7 @@
         <span class="badges">${badgesFor(v, p)}</span>
         <span class="prow-count">${esc(t("cardsOpen", { n: openCount }))}</span>
       </button>
-      ${said && said.pid === p.id ? `<p class="said-line" aria-live="polite">${said.out ? `<b>${esc(t("chatOutside"))}</b> ` : ""}${esc(said.text)}</p>` : ""}
+      ${said && said.pid === p.id ? `<p class="said-line" aria-live="polite">${said.out ? `<b>${esc(t("chatOutside"))}</b> ` : said.about ? `<b>${esc(said.about)}:</b> ` : ""}${esc(said.text)}</p>` : ""}
       ${!expanded && known.length ? `<ul class="prow-known">${known.map((c) => `<li><span class="prow-last-cat">${esc(t("cat_" + c))}:</span> ${esc(I.value(c, p.cards[c], { capacity: v.capacity }))}</li>`).join("")}</ul>` : ""}
       ${expanded ? `<div class="prow-cards">${mini}</div>` : ""}
       ${expanded ? reactions(v, p, known) : ""}

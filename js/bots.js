@@ -9,6 +9,7 @@
  *   decide(view, me)                -> { delay, intent } or null
  *   situation(view, me)             what a bot is looking at; a new one starts its wait again
  *   line(before, after, news)       what a bot says now, never the same line twice in one game
+ *   discuss(game, news)             what a bot says next while everybody talks: about whom, and why, from open cards only
  */
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) module.exports = factory(root, require("./engine.js"), require("../content/botlines.js"));
@@ -145,6 +146,7 @@
     briefing: [2000, 5000], revenge: [5000, 8000], choose: [7000, 10000], help: [9000, 14000], play: [4500, 7500], recount: [3500, 6000], // the host may go on after 8 s
     first: [3500, 5000],            // the turn has just moved
     next: [5000, 6500],             // the card just opened lies big on everybody's screen for 4 s
+    talk: [6000, 10000], talkFirst: [3500, 6000], reply: [3800, 5200],      // the discussion: time to read, and to say something yourself
     done: [6000, 8000], vote: [5500, 12000], defense: [8000, 11000], react: [6000, 14000]
   };
   const wait = (k) => rnd(WAIT[k][0], WAIT[k][1]);
@@ -288,5 +290,48 @@
     return out;
   }
 
-  return { decide, situation, line, suspicion, choose, reset, speed: SPEED, WAIT };
+  /* ---------- the discussion ---------- */
+  const CHOSEN = 2;                  // at most so often one person is the subject of one discussion
+  /** Everything this bot could say about others or itself now: [{ m, about, w }]. w: how much it wants to. */
+  function thoughts(v, me, subjects) {
+    const taste = tasteOf(String(salt), me), needs = needsOf(v), out = [{ m: "talk_self", w: .7 }, { m: "talk_table", w: .5 }];
+    if (needs.some((x) => !covered(v, null).has(x))) out.push({ m: "talk_need", w: .5 });
+    v.players.forEach((p) => {
+      if (p.out || p.id === me || (subjects[p.id] || 0) >= CHOSEN) return;
+      const less = 1 / (1 + 2 * (subjects[p.id] || 0)), got = covered(v, p.id), liar = fake(p), sus = suspicion(v, me, p.id, taste), add = (m, w) => out.push({ m, about: p.id, w: w * less });
+      const cards = openCards(p).map((c) => Object.assign({ risky: E.tagsOf(c.cat, c.id).some((x) => HARM[x] >= 3) }, weigh(c.cat, c.id, needs, got, liar), c));
+      // somebody is praised or blamed the way this bot would vote, never both
+      if (sus > 0 && cards.some((c) => c.risky)) add("talk_danger", 1.2 + Math.min(2, sus * .3));
+      else if (sus > 0 && !cards.some((c) => c.good) && cards.some((c) => c.cat === "profession" && c.useless)) add("talk_useless", 1.1);
+      else if (sus < 0 && cards.some((c) => c.good >= 1.5)) add("talk_useful", 1.3 * taste.good);
+      if (v.round > 1 && !open(p, "health")) add("talk_health", .35);
+    });
+    return out;
+  }
+  /**
+   * The next thing a bot says in a discussion, or null. see(id): the view of that player.
+   * news: { said, last: { pid, about, m } | null, spoke: { id: times }, subjects: { id: times } }. Returns { pid, id, m, about }.
+   */
+  function discuss(s, see, news, rng) {
+    const r = rng || Math.random, said = new Set(news.said || []), last = news.last, spoke = news.spoke || {};
+    const free = (m) => LINES.filter((l) => l.m === m && !said.has(l.id)), any = (list) => list[Math.floor(r() * list.length)];
+    const alive = s.players.filter((p) => p.bot && !p.out);
+    if (!alive.length) return null;
+    if (last && last.about && alive.some((p) => p.id === last.about)) {
+      const m = last.m === "talk_useful" ? "reply_good" : last.m === "talk_health" ? "reply_health" : "reply_bad", list = free(m);
+      if (list.length && r() < (m === "reply_good" ? .5 : .75)) return { pid: last.about, id: any(list).id, m, about: null };
+    }
+    // whoever has said least begins; nobody speaks twice in a row while there is somebody else
+    const order = alive.map((p) => ({ p, k: (spoke[p.id] || 0) + (last && last.pid === p.id ? 9 : 0) + r() })).sort((a, b) => a.k - b.k);
+    for (const { p } of order) {
+      const list = thoughts(see(p.id), p.id, news.subjects || {}).filter((x) => free(x.m).length);
+      let at = r() * list.reduce((n, x) => n + x.w, 0);
+      const x = list.find((q) => (at -= q.w) <= 0) || list[list.length - 1];
+      if (x) return { pid: p.id, id: any(free(x.m)).id, m: x.m, about: x.about || null };
+    }
+    return null;
+  }
+  const pause = (k) => Math.max(30, Math.round(wait(k) / SPEED));
+
+  return { decide, situation, line, discuss, pause, suspicion, choose, reset, speed: SPEED, WAIT };
 });

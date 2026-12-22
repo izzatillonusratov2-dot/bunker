@@ -249,6 +249,16 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     } else if (g.talking && !g.speech && !(s.quiet > clock)) g.play("idle", .5);
   }
 
+  /** A bot says a line that everybody can read: its lips move with it, it looks at whom it means, and that person looks back. */
+  function speak(pid, about, text) {
+    const s = seatOf(pid), o = about && about !== "you" ? seatOf(about) : null;
+    if (!view || !s || !s.g || s.out || s.off || view.paused || (active && active !== pid) || (live && talker && talker !== s && talkEnd > clock)) return;
+    if (talker && talker !== s && talker.g) talker.g.hush();
+    talker = s; talkEnd = clock + s.g.say(text, { mood: "talk", gesture: !calm }); talkAt = talkEnd + rnd(1, 3); eyes();
+    if (about) hold(s, o && o.g && !o.out ? o.g : "you", talkEnd - clock + .6);
+    if (o && o.g && !o.out && !o.off) hold(o, s.g, talkEnd - clock + 1.2);
+  }
+
   /* ---------- small life of its own ---------- */
   let clock = 0, talkAt = 1.5, thinkAt = 5, glanceAt = 3, talker = null, talkEnd = 0;
   function life(dt) {
@@ -260,7 +270,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     if (talker && (clock > talkEnd || !talker.g || talker.out)) { talker = null; if (!active) eyes(); }
     if (!live && talker && active && talker !== a) { talker.g?.hush(); talker = null; }
     if (clock > talkAt && !talker && !live) {
-      const s = speaks ? a : view.phase === "discuss" && !view.paused ? any(present()) : null;
+      const s = speaks ? a : view.phase === "discuss" && !view.paused ? any(present().filter((x) => !view.players.find((p) => p.id === x.pid)?.bot)) : null;      // a bot opens its mouth here only for words you can read: speak()
       if (s && s.g && idle(s)) {
         const [text, mood] = any(s.g.cfg.lines);      // only moves the lips and hands: nothing is written on the screen
         const L = s.g.say(text, { mood, gesture: !calm });
@@ -548,7 +558,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   stage.onLost = () => setTimeout(() => { if (alive && !document.hidden && stage.renderer.getContext().isContextLost()) fail(new Error("graphics lost")); }, 4000);
 
   return {
-    update, events, depart, cut, outside, mood, dropYou, voice, live: setLive, play, lookAt, see, pick, thing, near, choose, hover, stage,
+    update, events, depart, cut, outside, mood, dropYou, voice, speak, live: setLive, play, lookAt, see, pick, thing, near, choose, hover, stage,
     get seats() { return seats.map((s) => ({ pid: s.pid, no: s.no, is: s.is })); },
     turn(x, y) { spin.x = x; spin.y = y; },
     insets(i) { stage.inset = i; },

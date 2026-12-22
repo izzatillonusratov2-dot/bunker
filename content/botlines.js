@@ -4,7 +4,8 @@
  * Uzbek first, the way people in Tashkent speak. The ids are also the names of the recordings: a changed line needs a new one.
  * Lines name nobody and never say what is on a card or who got a vote. Same limits as the cards:
  * nothing about religion, nationality, disability, politics or real people. tests/bots.test.js counts and checks them.
- * m: the moment. open_<category>, accused, defense, vote, event.
+ * m: the moment. open_<category>, accused, defense, vote, event. During the discussion: talk_<what about>, and reply_bad, reply_health, reply_good of
+ * whoever was talked about. Those say "this person" and "that card"; the plate shows the name, so a recording fits everybody.
  */
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) module.exports = factory();
@@ -100,6 +101,93 @@
       ["Bu hammasini o'zgartiradi.", "This changes everything."],
       ["Yaxshi, davom etamiz.", "All right, let's go on."],
       ["Men aralashmadim, shu yerda o'tirgandim.", "It wasn't me. I've been sitting right here."]
+    ]),
+    L("talk_danger", [
+      ["Bu kartadan xavotirdaman. Hammamiz bir joyda yashaymiz.", "That card worries me. We'll all live in one place."],
+      ["Menimcha, buni bunkerga kiritish xavfli.", "I think it's dangerous to let that into the bunker."],
+      ["Ochiq aytaman: men bunday tavakkalga rozi emasman.", "I'll be honest: I don't want to take that risk."],
+      ["Kartasini ko'rdinglarmi? Nega hamma jim?", "Did you see that card? Why is nobody saying anything?"],
+      ["O'zi yaxshi odamdir, lekin kartasi menga yoqmadi.", "A nice person, I'm sure. I just don't like that card."],
+      ["Keyin pushaymon bo'lgandan ko'ra hozir o'ylaylik.", "Better to think about it now than be sorry later."],
+      ["Avval shu masalani hal qilaylik, keyin boshqasini.", "Let's settle this one first, then the rest."],
+      ["Mening karavotimni undan uzoqroqqa qo'yinglar.", "Please put my bed at the other end of the bunker."]
+    ]),
+    L("talk_useless", [
+      ["Bu kasb bunkerda nimaga kerak bo'ladi?", "What would we do with that job in a bunker?"],
+      ["Hozircha undan bizga foyda ko'rmayapman.", "So far I don't see how this person helps us."],
+      ["Kasbi qiziq, lekin bizga boshqa odam kerak.", "It's an interesting job, but we need somebody else."],
+      ["Joy kam. Kirgan odam ish qilishi kerak.", "There aren't many beds. Whoever gets in has to work."],
+      ["Bitta sabab ayting: nega aynan uni olamiz?", "Give me one good reason to take this person."],
+      ["Balki boshqa kartalari yaxshiroqdir, ko'raylik.", "Maybe the other cards are better. Let's see them."],
+      ["Tinch paytda zo'r kasb. Hozir tinch payt emas.", "A great job in normal times. These aren't normal times."]
+    ]),
+    L("talk_useful", [
+      ["Bu odam bizga kerak, uni qoldiraylik.", "We need this person. Let's keep them."],
+      ["Shunday odam bo'lsa, omon qolishimiz osonroq.", "With somebody like this it's easier to survive."],
+      ["Men uni albatta olardim.", "I'd take this one for sure."],
+      ["Uni chiqarsak, keyin o'zimiz qiynalamiz.", "If we throw this one out, we'll suffer for it."],
+      ["Falokatni o'ylasak, uning kartasi juda muhim.", "Think about the disaster. That card really matters."],
+      ["Unga ovoz bermanglar, foydasi katta.", "Don't vote for this one, they're too useful."],
+      ["U bilan bunkerda xotirjam uxlayman.", "I'd sleep well with somebody like this in there."],
+      ["Uning yonidagi karavot meniki, kech qoldinglar.", "The bed next to them is mine. Too late, everybody."]
+    ]),
+    L("talk_health", [
+      ["Sog'lig'i haqida hali hech narsa bilmaymiz.", "We still know nothing about their health."],
+      ["Nega sog'liq kartasi hali yopiq?", "Why is that health card still closed?"],
+      ["Sog'lig'ini ko'rmaguncha bir narsa deyolmayman.", "I can't decide before I see the health card."],
+      ["Meni ko'proq yopiq kartalar tashvishga soladi.", "It's the closed cards that worry me."],
+      ["Kimdir nimanidir yashiryapti, sezib turibman.", "Somebody is hiding something. I can feel it."]
+    ]),
+    L("talk_need", [
+      ["Bizga muhim narsa yetishmayapti. Kimda bor?", "We're still missing something important. Who has it?"],
+      ["Bu tarkib bilan uzoq chidolmaymiz.", "With this group we won't last long."],
+      ["Avval bizga nima kerakligini hal qilaylik.", "Let's decide first what we really need."],
+      ["Falokatni unutmanglar, shunga qarab tanlaylik.", "Don't forget the disaster. Let's choose with that in mind."],
+      ["Kimda foydali karta bo'lsa, hozir aytsin.", "If you have a useful card, now is the time to say so."],
+      ["Hozircha bitta rejamiz bor: umid qilish.", "So far we have one plan: hoping."]
+    ]),
+    L("talk_self", [
+      ["Men ishlashga tayyorman, buni hisobga olinglar.", "I'm ready to work. Keep that in mind."],
+      ["Kartalarimga qaranglar, men kerakli odamman.", "Look at my cards. You need me."],
+      ["Meni chiqarishga shoshilmanglar.", "Don't be in a hurry to throw me out."],
+      ["Men janjal qilmayman, men bilan yashash oson.", "I don't start fights. I'm easy to live with."],
+      ["Men ochiq o'ynayapman, sizlar ham shunday qiling.", "I'm playing openly. I'd like you to do the same."],
+      ["Meni olsangiz, afsuslanmaysizlar.", "Take me and you won't regret it."],
+      ["Men kam yeyman. Deyarli.", "I don't eat much. Well, almost."],
+      ["Uxlaganda xurrak otmayman. Guvohim yo'q.", "I don't snore. I have no witnesses."]
+    ]),
+    L("talk_table", [
+      ["Shoshilmaylik, yana bir marta o'ylab ko'raylik.", "Let's not rush. Let's think it over again."],
+      ["Kim nima deydi? Hamma fikrini aytsin.", "What does everybody think? Speak up."],
+      ["Baribir kimdir tashqarida qoladi.", "In the end somebody has to stay outside."],
+      ["Men hali bir qarorga kelmadim.", "I haven't made up my mind yet."],
+      ["Jim o'tirganlar ham gapirsin.", "The quiet ones should say something too."],
+      ["Yuzga emas, kartalarga qaraylik.", "Let's look at the cards, not at faces."],
+      ["Bu yerda ikki kishi menga shubhali tuyulyapti.", "Two people here look suspicious to me."],
+      ["Kim choy damlaydi? Gap uzoqqa cho'ziladi.", "Who's making tea? This will be a long talk."]
+    ]),
+    L("reply_bad", [
+      ["Meni noto'g'ri tushundingiz. Kartamni qayta o'qing.", "You got me wrong. Read my card again."],
+      ["Siz-chi? Avval o'z kartalaringizga qarang.", "What about you? Look at your own cards first."],
+      ["Mayli, unda ishni kim qiladi? Sizmi?", "Fine, then who will do the work? You?"],
+      ["Bitta kartaga qarab odamni baholamang.", "You can't judge a person by one card."],
+      ["Tushunaman, lekin menga imkon beringlar.", "I understand, but give me a chance."],
+      ["Buni ovoz berishda eslayman.", "I'll think of that when we vote."],
+      ["Meni emas, foydasi yo'q odamni qidiring.", "Don't look at me. Look for somebody useless."],
+      ["Rahmat, bugun eshitgan eng iliq gapim shu.", "Thank you, that's the kindest thing I've heard today."]
+    ]),
+    L("reply_health", [
+      ["Shoshilmang, uni ham ochaman.", "Don't rush me. I'll open that one too."],
+      ["Vaqti kelsa, hammasini ko'rasizlar.", "When the time comes, you'll see everything."],
+      ["Sizning ham yopiq kartalaringiz bor-ku.", "You have closed cards too, you know."],
+      ["Shifokorim hammasi joyida, dedi. Telefonda.", "My doctor says I'm fine. On the phone."]
+    ]),
+    L("reply_good", [
+      ["Rahmat, buni unutmayman.", "Thank you. I won't forget it."],
+      ["Eshitdinglarmi? To'g'ri gap.", "Did you hear that? Exactly."],
+      ["Ishonganingiz uchun rahmat, foydam tegadi.", "Thanks for trusting me. I'll be useful."],
+      ["Birga kirsak, bir-birimizga yordam beramiz.", "If we both get in, we'll help each other."],
+      ["Maqtovni yaxshi ko'raman, davom etavering.", "I like compliments. Please go on."]
     ])
   );
 });

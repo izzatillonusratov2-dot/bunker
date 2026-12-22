@@ -3,7 +3,8 @@
  * people write in the chat (js/chat.js). People come first: a bot never takes the place of what a person wrote.
  * On the 3D table it lies on its own layer and looks for a free place near the name tag: never on a name,
  * a card or a button. On the flat screen js/ui.js puts it into the person's row; while that row is not on the screen, the plate lies at the bottom.
- *   BUNKER_SAY.show(playerId, lineId, name, redraw)      BUNKER_SAY.write({ pid, name, text, out }, redraw)
+ *   BUNKER_SAY.show(playerId, lineId, name, redraw, about)   about: "about Rustam", or nothing
+ *      BUNKER_SAY.write({ pid, name, text, out }, redraw)
  *   BUNKER_SAY.current() -> { pid, name, text, out } | null      BUNKER_SAY.clear(onlyBots)
  */
 (function (root) {
@@ -20,7 +21,7 @@
   /** A long message shows its beginning at the person; the chat has all of it. */
   const short = (s) => (s && s.length > 110 ? s.slice(0, 107).trimEnd() + "..." : s);
   const textOf = (x) => { const l = x.text ? null : lineOf(x.id); return short(x.text) || (l && (l[I.lang] || l.en)) || ""; };
-  const current = () => { const text = now && textOf(now); return text ? { pid: now.pid, name: now.name, text, out: !!now.out } : null; };
+  const current = () => { const text = now && textOf(now); return text ? { pid: now.pid, name: now.name, text, out: !!now.out, about: now.about || "" } : null; };
 
   function make() {
     if (box) return;
@@ -45,7 +46,7 @@
     } else frame = root.requestAnimationFrame(seek);
     if (document.querySelector(READING)) { box.hidden = true; return; }
     const [name, text] = box.children;
-    const who = c.out ? `${c.name} (${I.t("chatOutside")})` : c.name;
+    const who = c.out ? `${c.name} (${I.t("chatOutside")})` : c.about ? `${c.name}, ${c.about}` : c.name;
     if (name.textContent !== who) name.textContent = who;
     if (text.textContent !== c.text) { text.textContent = c.text; place = null; }
     box.hidden = false;
@@ -87,7 +88,7 @@
     const f = done; done = null;
     if (f) f();
   }
-  function show(pid, id, name, redraw) { if (lineOf(id)) queue({ pid, id, name, redraw }); }
+  function show(pid, id, name, redraw, about) { if (lineOf(id)) queue({ pid, id, name, redraw, about }); }
   function write(m, redraw) { queue({ pid: m.pid, name: m.name, text: m.text, out: m.out, redraw }); }
   function queue(x) {
     // a bot's line makes room at once, a person's stays long enough to be read

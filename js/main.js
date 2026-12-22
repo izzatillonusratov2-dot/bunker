@@ -530,7 +530,12 @@
     }
     if (msg.t === "voice" || msg.t === "rtc") { Voice.onMessage(msg); return; }
     if (msg.t === "chat") { Chat.onMessage(msg); return; }
-    if (msg.t === "say") { if (app.view && app.view.players) root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(app.view, msg.pid), () => { if (!app.in3d) render(); }); return; }
+    if (msg.t === "say") { 
+      const v = app.view; if (!v || !v.players) return;
+      root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(v, msg.pid), () => { if (!app.in3d) render(); }, msg.about ? (msg.about === v.you ? t("sayYou") : t("sayAbout", { name: UI.nameOf(v, msg.about) })) : "");
+      if (t3.state === "on" && root.BUNKER_SAY.current()) t3.api.speak(msg.pid, msg.about === v.you ? "you" : msg.about, root.BUNKER_SAY.current().text);
+      return;
+    }
     if (msg.t === "toast") { toast(t(msg.key, msg.vars)); return; }
     if (msg.t === "error") {
       if (msg.fatal) { refused(msg.key); return; }

@@ -42,6 +42,7 @@
       timers: [],
       tabs: new Map(), // connId -> which open page it is
       botTimers: new Map(),
+      talk: null, // the discussion of the bots: { at, timer, n, last, spoke, subjects }
       botSees: new Map(), // what each waiting bot was looking at
       said: [], // the bots' lines used in this game
       spoke: 0,
@@ -111,6 +112,7 @@
       H.players.forEach((p) => sendTo(p.id, events));
       save();
       scheduleBots();
+      scheduleTalk();
     }
     function toast(pid, key, vars) {
       const msg = { t: "toast", key, vars: vars || {} };
@@ -154,6 +156,7 @@
       H.wrote.set(pid, lately.concat(now));
       const m = { n: ++H.chatN, pid, name: p.name, text: line }, seat = H.game && H.game.players.find((x) => x.id === pid);
       if (seat && seat.out) m.out = true;
+      H.wroteAt = Date.now();
       H.chat = H.chat.concat(m).slice(-CHAT_KEEP);
       H.players.filter((x) => !x.bot).forEach((x) => post(x.id, { t: "chat", add: m }));
       save();
@@ -187,10 +190,14 @@
       if (!B || !B.line || !H.game) return;
       const l = B.line(before, H.game, { events, intent, said: H.said });
       if (!l || (!l.urgent && Date.now() - H.spoke < 4000 / B.speed)) return;
+      tellLine(l);
+      save();
+    }
+    /** about: the person the bot means, shown on the plate; nobody has to be meant. */
+    function tellLine(l) {
       H.spoke = Date.now();
       H.said.push(l.id);
-      H.players.filter((p) => !p.bot).forEach((p) => post(p.id, { t: "say", pid: l.pid, id: l.id }));
-      save();
+      H.players.filter((p) => !p.bot).forEach((p) => post(p.id, l.about ? { t: "say", pid: l.pid, id: l.id, about: l.about } : { t: "say", pid: l.pid, id: l.id }));
     }
 
     /* ---------- intents ---------- */
@@ -421,6 +428,30 @@
       });
     }
 
+    /* ---------- the bots in the discussion: a few remarks, then the people have the word ---------- */
+    const peopleTalk = () => {
+      if (Date.now() - (H.wroteAt || 0) < 7000) return true;
+      const V = root.BUNKER_VOICE;
+      return !!(V && V.joined) && Object.values(V.state().levels).some((l) => l > .08);
+    };
+    function scheduleTalk() {
+      const B = root.BUNKER_BOTS, g = H.game, at = g && g.phase === "discuss" ? g.round + "/" + g.done : null;
+      if (H.talk && H.talk.at !== at) { clearTimeout(H.talk.timer); H.talk = null; }
+      if (!at || H.talk || !B || !B.discuss || !g.players.some((p) => p.bot && !p.out)) return;
+      const T = H.talk = { at, timer: null, n: 0, last: null, spoke: {}, subjects: {} };
+      const most = Math.min(8, 3 + g.players.filter((p) => p.bot && !p.out).length), soon = (k) => { T.timer = setTimeout(next, B.pause(k)); };
+      function next() {
+        if (H.destroyed || H.talk !== T || !H.game || H.game.phase !== "discuss") return;
+        if (H.game.paused || peopleTalk()) return soon("reply");             // nobody is interrupted
+        const l = B.discuss(H.game, (id) => E.viewFor(H.game, id), { said: H.said, last: T.last, spoke: T.spoke, subjects: T.subjects });
+        if (!l) return;
+        T.last = l; T.spoke[l.pid] = (T.spoke[l.pid] || 0) + 1; if (l.about) T.subjects[l.about] = (T.subjects[l.about] || 0) + 1;
+        tellLine(l); save();
+        if (++T.n < most) soon(l.about && (P(l.about) || {}).bot ? "reply" : "talk");
+      }
+      soon("talkFirst");
+    }
+
     /* ---------- start ---------- */
     let ready = false, again = null;
     const status = (key) => opts.onStatus && opts.onStatus(key);
@@ -474,7 +505,7 @@
         clearTimeout(again);
         if (!keep) H.conns.forEach((pid, connId) => H.net && H.net.send(connId, { t: "bye" }));
         H.timers.forEach(clearInterval);
-        H.botTimers.forEach(clearTimeout);
+        H.botTimers.forEach(clearTimeout); if (H.talk) clearTimeout(H.talk.timer);
         setTimeout(() => H.net && H.net.close(), 150);
         if (!keep) clearSaved();
       },
