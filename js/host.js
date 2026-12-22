@@ -42,7 +42,9 @@
       timers: [],
       tabs: new Map(), // connId -> which open page it is
       botTimers: new Map(),
-      talk: null, // the discussion of the bots: { at, timer, n, last, spoke, subjects }
+      talk: null, // the discussion of the bots: { at, timer, n }
+      ask: null, // somebody wrote to a bot: { pid, text, tries, timer }
+      told: { at: "", n: 0, last: 0 }, // how often the bots answered in this part of the game
       botSees: new Map(), // what each waiting bot was looking at
       said: [], // the bots' lines used in this game
       spoke: 0,
@@ -61,6 +63,7 @@
       // the friends are not connected yet: they show as away until they say hello
       H.players = r.players.map((p) => { const here = p.bot || p.id === r.hostId; return Object.assign({}, p, { online: here, lastSeen: Date.now(), offAt: here || p.kicked ? null : Date.now() + RESTORE_MS }); });
       H.settings = Object.assign({ timers: false }, r.settings); H.game = r.game; H.rngState = r.rngState; H.said = r.said || [];
+      if (root.BUNKER_BOTS && root.BUNKER_BOTS.recall) root.BUNKER_BOTS.recall(r.bots);
       H.chat = r.chat || []; H.chatN = r.chatN || 0; H.gagged = r.gagged || [];
       if (H.game) {
         rng = E.makeRng(1); rng.setState(r.rngState);
@@ -78,7 +81,7 @@
         const data = {
           code: H.code, hostId: H.hostId, local: H.local, settings: H.settings,
           players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot, kicked: p.kicked, hushed: p.hushed })),
-          game: H.game, said: H.said, chat: H.chat, chatN: H.chatN, gagged: H.gagged, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
+          game: H.game, said: H.said, bots: H.game && root.BUNKER_BOTS && root.BUNKER_BOTS.keep ? root.BUNKER_BOTS.keep() : null, chat: H.chat, chatN: H.chatN, gagged: H.gagged, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
         };
         localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       } catch (e) { /* storage full or blocked */ }
@@ -159,6 +162,7 @@
       H.wroteAt = Date.now();
       H.chat = H.chat.concat(m).slice(-CHAT_KEEP);
       H.players.filter((x) => !x.bot).forEach((x) => post(x.id, { t: "chat", add: m }));
+      askBots(pid, line);
       save();
     }
     function hush(id, on) {
@@ -193,11 +197,39 @@
       tellLine(l);
       save();
     }
-    /** about: the person the bot means, shown on the plate; nobody has to be meant. */
+    /** about: the person the bot means, shown on the plate; nobody has to be meant. to: whoever wrote to it. */
     function tellLine(l) {
       H.spoke = Date.now();
       H.said.push(l.id);
-      H.players.filter((p) => !p.bot).forEach((p) => post(p.id, l.about ? { t: "say", pid: l.pid, id: l.id, about: l.about } : { t: "say", pid: l.pid, id: l.id }));
+      const B = root.BUNKER_BOTS, msg = { t: "say", pid: l.pid, id: l.id }, voice = B && B.voice ? B.voice(H.game, l.pid) : null;
+      if (l.about) msg.about = l.about;
+      if (l.to) msg.to = l.to;
+      if (voice) msg.voice = voice;        // which recording fits; nothing while neither job nor age is open
+      if (B && B.heard) B.heard(l, H.game);
+      H.players.filter((p) => !p.bot).forEach((p) => post(p.id, msg));
+    }
+
+    /* ---------- somebody writes to a bot: one answer after a moment, never a flood ---------- */
+    function askBots(pid, text) {
+      const B = root.BUNKER_BOTS;
+      if (!H.game || !B || !B.answer) return;
+      B.overheard(H.game, pid, text);
+      if (!B.asks(H.game, pid, text)) return;
+      const timer = H.ask && H.ask.timer;                          // only the newest question counts
+      H.ask = { pid, text, tries: 0, timer: timer || setTimeout(reply, B.pause("chat")) };
+    }
+    function reply() {
+      const a = H.ask, B = root.BUNKER_BOTS;
+      if (!a) return;
+      const g = H.game, at = g ? [g.round, g.done, g.phase].join("/") : "", p = P(a.pid), again = () => { a.timer = setTimeout(reply, B.pause("chat")); };
+      if (H.told.at !== at) H.told = { at, n: 0, last: H.told.last };
+      if (H.destroyed || !g || g.paused || !B || !B.answer || !p || p.hushed || H.told.n >= 6 || a.tries++ > 3) { H.ask = null; return; }
+      if (voices() || Date.now() - H.told.last < 7000 / B.speed || Date.now() - H.spoke < 2500 / B.speed) return again();
+      H.ask = null;
+      const l = B.answer(g, (id) => E.viewFor(H.game, id), { from: a.pid, text: a.text, said: H.said });
+      if (!l) return;
+      H.told.n++; H.told.last = Date.now();
+      tellLine(l); save();
     }
 
     /* ---------- intents ---------- */
@@ -429,23 +461,19 @@
     }
 
     /* ---------- the bots in the discussion: a few remarks, then the people have the word ---------- */
-    const peopleTalk = () => {
-      if (Date.now() - (H.wroteAt || 0) < 7000) return true;
-      const V = root.BUNKER_VOICE;
-      return !!(V && V.joined) && Object.values(V.state().levels).some((l) => l > .08);
-    };
+    const voices = () => { const V = root.BUNKER_VOICE; return !!(V && V.joined) && Object.values(V.state().levels).some((l) => l > .08); };
+    const peopleTalk = () => Date.now() - (H.wroteAt || 0) < 7000 || voices();
     function scheduleTalk() {
       const B = root.BUNKER_BOTS, g = H.game, at = g && g.phase === "discuss" ? g.round + "/" + g.done : null;
       if (H.talk && H.talk.at !== at) { clearTimeout(H.talk.timer); H.talk = null; }
       if (!at || H.talk || !B || !B.discuss || !g.players.some((p) => p.bot && !p.out)) return;
-      const T = H.talk = { at, timer: null, n: 0, last: null, spoke: {}, subjects: {} };
+      const T = H.talk = { at, timer: null, n: 0 };
       const most = Math.min(8, 3 + g.players.filter((p) => p.bot && !p.out).length), soon = (k) => { T.timer = setTimeout(next, B.pause(k)); };
       function next() {
         if (H.destroyed || H.talk !== T || !H.game || H.game.phase !== "discuss") return;
-        if (H.game.paused || peopleTalk()) return soon("reply");             // nobody is interrupted
-        const l = B.discuss(H.game, (id) => E.viewFor(H.game, id), { said: H.said, last: T.last, spoke: T.spoke, subjects: T.subjects });
+        if (H.game.paused || peopleTalk() || H.ask || Date.now() - H.spoke < 3000 / B.speed) return soon("reply");             // nobody is interrupted
+        const l = B.discuss(H.game, (id) => E.viewFor(H.game, id), { said: H.said });
         if (!l) return;
-        T.last = l; T.spoke[l.pid] = (T.spoke[l.pid] || 0) + 1; if (l.about) T.subjects[l.about] = (T.subjects[l.about] || 0) + 1;
         tellLine(l); save();
         if (++T.n < most) soon(l.about && (P(l.about) || {}).bot ? "reply" : "talk");
       }
@@ -505,7 +533,7 @@
         clearTimeout(again);
         if (!keep) H.conns.forEach((pid, connId) => H.net && H.net.send(connId, { t: "bye" }));
         H.timers.forEach(clearInterval);
-        H.botTimers.forEach(clearTimeout); if (H.talk) clearTimeout(H.talk.timer);
+        H.botTimers.forEach(clearTimeout); if (H.talk) clearTimeout(H.talk.timer); if (H.ask) clearTimeout(H.ask.timer);
         setTimeout(() => H.net && H.net.close(), 150);
         if (!keep) clearSaved();
       },

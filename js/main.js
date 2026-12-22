@@ -532,8 +532,8 @@
     if (msg.t === "chat") { Chat.onMessage(msg); return; }
     if (msg.t === "say") { 
       const v = app.view; if (!v || !v.players) return;
-      root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(v, msg.pid), () => { if (!app.in3d) render(); }, msg.about ? (msg.about === v.you ? t("sayYou") : t("sayAbout", { name: UI.nameOf(v, msg.about) })) : "");
-      if (t3.state === "on" && root.BUNKER_SAY.current()) t3.api.speak(msg.pid, msg.about === v.you ? "you" : msg.about, root.BUNKER_SAY.current().text);
+      root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(v, msg.pid), () => { if (!app.in3d) render(); }, msg.about ? (msg.about === v.you ? t("sayYou") : t("sayAbout", { name: UI.nameOf(v, msg.about) })) : msg.to ? (msg.to === v.you ? t("sayToYou") : t("sayTo", { name: UI.nameOf(v, msg.to) })) : "");
+      if (t3.state === "on" && root.BUNKER_SAY.current()) t3.api.speak(msg.pid, (msg.to || msg.about) === v.you ? "you" : msg.to || msg.about, root.BUNKER_SAY.current().text);
       return;
     }
     if (msg.t === "toast") { toast(t(msg.key, msg.vars)); return; }
