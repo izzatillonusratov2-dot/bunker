@@ -37,7 +37,6 @@
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applyAmbient();
-    load("door"); // ready by the time the game ends
   }
   function gesture() {
     init();
@@ -93,6 +92,42 @@
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = heavy ? 900 : 1600;
     const g2 = ctx.createGain(); env(g2, t, 0.002, heavy ? 0.7 : 0.35, 0.09);
     n.src.connect(lp); lp.connect(g2); g2.connect(master); n.start(t);
+  }
+
+  /** One struck tone that dies away. */
+  function ping(f, t, peak, dec, type) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type || "sine"; o.frequency.value = f; env(g, t, 0.004, peak, dec);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dec + 0.1); return o;
+  }
+  /** A card is opened: paper, and two glass notes on top of it. */
+  function card() {
+    if (!ready()) return;
+    flip(); const t = ctx.currentTime + 0.12; ping(659, t, 0.05, 0.5); ping(988, t + 0.09, 0.035, 0.7);
+  }
+  /** Something happens: a breath that swells, a low blow, two notes that do not get along. */
+  function event() {
+    if (!ready()) return;
+    const t = ctx.currentTime, n = noise(0.7), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = "bandpass"; bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(240, t); bp.frequency.exponentialRampToValueAtTime(1500, t + 0.5);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    n.src.connect(bp); bp.connect(g); g.connect(master); n.start(t);
+    ping(98, t + 0.52, 0.3, 0.8); ping(311, t + 0.52, 0.045, 1.5, "triangle"); ping(330, t + 0.6, 0.035, 1.6, "triangle");
+  }
+  /** A vote falls into the box: a wooden knock. Several at once stay apart. */
+  let knocked = 0;
+  function vote(own) {
+    if (!ready()) return;
+    const t = Math.max(ctx.currentTime, knocked + 0.11); if (t > ctx.currentTime + 0.8) return; knocked = t;
+    const k = 0.92 + Math.random() * 0.16, peak = own ? 0.3 : 0.15, o = ping(310 * k, t, peak, 0.09), n = noise(0.05), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.frequency.setValueAtTime(310 * k, t); o.frequency.exponentialRampToValueAtTime(170 * k, t + 0.08);
+    lp.type = "bandpass"; lp.frequency.value = 1100 * k; lp.Q.value = 2; env(g, t, 0.001, peak * 0.8, 0.035); n.src.connect(lp); lp.connect(g); g.connect(master); n.start(t);
+  }
+  /** The radio on the table looks for its station. */
+  function radio() {
+    if (!ready()) return;
+    const t = ctx.currentTime, n = noise(0.55), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = "bandpass"; bp.Q.value = 3;
+    [900, 2600, 1300, 1900].forEach((f, i) => bp.frequency.setValueAtTime(f, t + i * 0.12)); env(g, t, 0.02, 0.09, 0.5); n.src.connect(bp); bp.connect(g); g.connect(master); n.start(t);
+    const o = ping(1200, t + 0.08, 0.02, 0.3); o.frequency.exponentialRampToValueAtTime(480, t + 0.34);
   }
 
   function alarm() {
@@ -229,8 +264,12 @@
     src.start();
     return { name, gain: g, src };
   }
+  /** While something more urgent is being loaded, the big sound files wait. What is here already plays on. */
+  let waiting = false;
+  function wait(on) { waiting = !!on; if (!waiting) applyAmbient(); }
   function applyAmbient() {
-    if (!ctx) return;
+    if (!ctx || (waiting && want && !buffers[want])) return;
+    load("door"); // ready by the time somebody has to leave
     const name = want;
     if (!name) { fadeOut(current); current = null; return; }
     if (current && current.name === name) return;
@@ -263,7 +302,7 @@
   }
 
   root.BUNKER_SOUND = {
-    tick, flip, stamp, alarm, clang, open, beep, ambient, muffle, duck, setMuted,
+    tick, flip, card, event, vote, radio, stamp, alarm, clang, open, beep, ambient, wait, muffle, duck, setMuted,
     // kept for older callers: the hum is now the "room" loop
     startHum() { ambient("room"); }, stopHum() { ambient("lobby"); },
     get muted() { return muted; },

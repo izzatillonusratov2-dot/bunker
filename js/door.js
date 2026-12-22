@@ -12,7 +12,6 @@
   const I = root.BUNKER_I18N, L = root.BUNKER_LOOK, t = I.t, ICON = Object.assign({}, root.BUNKER_HUD.ICON);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const S = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"', icon = (b) => `<svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">${b}</svg>`;
-  ICON.rules = icon(`<path ${S} d="M9.5 10.2a4.6 4.6 0 1 1 6.6 4.1c-1.5.8-2.1 1.6-2.1 3.2"/><circle cx="14" cy="22" r="1.7" fill="currentColor"/>`);
   ICON.settings = icon(`<path ${S} d="M4 9h11M21 9h3M4 19h3M13 19h11"/><circle ${S} cx="18" cy="9" r="3"/><circle ${S} cx="10" cy="19" r="3"/>`);
   ICON.link = icon(`<path ${S} d="M12 16a5 5 0 0 0 7.1 0l3.4-3.4a5 5 0 0 0-7.1-7.1L14 7M16 12a5 5 0 0 0-7.1 0l-3.4 3.4a5 5 0 0 0 7.1 7.1L14 21"/>`);
 
@@ -43,9 +42,6 @@
   const langs = () => `<div class="lang" role="group" aria-label="${esc(t("language"))}">${["en", "uz"].map((l) => `<button type="button" class="pl pl-s lang-btn" data-act="lang" data-v="${l}" aria-pressed="${I.lang === l}">${l.toUpperCase()}</button>`).join("")}</div>`;
   const line = (text, cls) => `<p class="door-line ${cls || ""}">${esc(text)}</p>`;
 
-  function rules() {
-    return `<ol class="door-rules">${t("rules").map((r) => `<li>${esc(r)}</li>`).join("")}</ol><p class="door-voice">${esc(t("voiceHint"))}</p>`;
-  }
   function settings(v, host) {
     const st = v.settings, onOff = (key, on, label) => host
       ? `<button type="button" class="menu-row set-row" role="switch" aria-checked="${on}" data-act="setting" data-k="${key}" data-v="${!on}"><span>${esc(label)}</span><i class="knob" aria-hidden="true"></i><b>${esc(t(on ? "on" : "off"))}</b></button>`
@@ -65,7 +61,7 @@
       ${v && app.screen === "room" ? root.BUNKER_VOICE.buttons(false) : ""}
       <button type="button" class="pl pl-s pl-i menu-btn" data-act="menu" aria-expanded="${!!open}" aria-controls="menu" aria-label="${esc(t(open ? "close" : "menu"))}">${open ? ICON.close : ICON.menu}</button>
       ${open ? `<div class="menu plate" id="menu">
-        ${row("doorRules", ICON.rules, t("howToPlay"), `aria-expanded="${!!ui.rulesOpen}"`)}${ui.rulesOpen ? rules() : ""}
+        ${row("how", ICON.rules, t("howToPlay"))}
         ${row("mute", m ? ICON.mute : ICON.sound, `${t("sound")}: ${t(m ? "off" : "on")}`, `aria-pressed="${!m}"`)}
         ${v ? row("leave", ICON.leave, t(v.you === v.hostId ? "closeRoom" : "leave")) : ""}
         ${v && v.you === v.hostId ? `<p class="menu-host">${esc(t("hostWarning"))}</p>` : ""}

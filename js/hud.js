@@ -14,6 +14,7 @@
   const icon = (b) => `<svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">${b}</svg>`;
   const ICON = {
     menu: icon(`<path ${S} d="M5 8h18M5 14h18M5 20h18"/>`),
+    rules: icon(`<path ${S} d="M9.5 10.2a4.6 4.6 0 1 1 6.6 4.1c-1.5.8-2.1 1.6-2.1 3.2"/><circle cx="14" cy="22" r="1.7" fill="currentColor"/>`),
     close: icon(`<path ${S} d="M7 7l14 14M21 7 7 21"/>`),
     sound: icon(`<path d="M4 10.5h4.5L15 5v18l-6.5-5.5H4z" fill="currentColor"/><path ${S} d="M19 10.2a5.5 5.5 0 0 1 0 7.6M22 7a10 10 0 0 1 0 14"/>`),
     mute: icon(`<path d="M4 10.5h4.5L15 5v18l-6.5-5.5H4z" fill="currentColor"/><path ${S} d="M19 11l6 6M25 11l-6 6"/>`),
@@ -72,6 +73,7 @@
         <p class="menu-round">${esc(t("round", { r: v.round || 1, total: v.totalRounds }))}<b>${esc(parts.phaseName(v))}</b></p>
         ${[["table", "everyone"], ["news", "whatHappened"], ["bunker", "bunkerTitle"]].map(([k, key]) => row("tab", ICON[k], t(key), `data-v="${k}"`)).join("")}
         ${row("log", ICON.log, t("tabLog"), `aria-expanded="${!!app.ui.log}" aria-controls="menu-log"`)}${app.ui.log ? L.log(v) : ""}
+        ${v.phase === "end" ? "" : row("how", ICON.rules, t("howToPlay"))}
         <div class="menu-foot">
           <div class="lang" role="group" aria-label="${esc(t("language"))}">${["en", "uz"].map((l) => `<button type="button" class="pl pl-s lang-btn" data-act="lang" data-v="${l}" aria-pressed="${I.lang === l}">${l.toUpperCase()}</button>`).join("")}</div>
           <button type="button" class="pl pl-s pl-i" data-act="mute" aria-pressed="${!m}" aria-label="${esc(t("sound"))}">${m ? ICON.mute : ICON.sound}</button>

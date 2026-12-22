@@ -112,14 +112,14 @@ en: {
   createRoom: "Open a room",
   roomCode: "Room code",
   join: "Join",
-  howToPlay: "How to play",
-  rules: [
-    "The world has ended. The bunker has fewer beds than there are of you.",
-    "Everyone gets a set of secret cards. Each round you reveal one and argue why you deserve a bed.",
-    "After the discussion, everyone votes on who stays outside.",
-    "When the beds are full, the door closes and the committee decides how long you last."
+  howToPlay: "How it works",
+  how: [
+    ["Too few beds", "The bunker has beds for only half of you."],
+    ["Your cards", "Open a card and talk yourself up."],
+    ["The vote", "Most votes against you? You stay outside."]
   ],
-  voiceHint: "Play in one room or on a call. The game handles the cards and the votes.",
+  howNext: "Next",
+  howDone: "Got it",
 
   lobbyTitle: "Waiting room",
   lobbyHint: "Send the code to your friends. You need 4 to 12 players.",
@@ -467,14 +467,14 @@ uz: {
   createRoom: "Xona ochish",
   roomCode: "Xona kodi",
   join: "Kirish",
-  howToPlay: "O'yin qoidalari",
-  rules: [
-    "Dunyoning oxiri keldi. Bunkerdagi joy hammangizga yetmaydi.",
-    "Har kimga yashirin kartalar beriladi. Har raundda bittasini ochasiz va nega joy aynan sizga tegishi kerakligini isbotlaysiz.",
-    "Muhokamadan keyin kim tashqarida qolishini hamma ovoz berib hal qiladi.",
-    "Joylar to'lgach, eshik yopiladi va komissiya qancha chidashingizni aytadi."
+  howToPlay: "O'yin qanday o'ynaladi?",
+  how: [
+    ["Joy kam", "Bunkerda faqat yarmingizga joy bor."],
+    ["Kartalaringiz", "Karta oching va o'zingizni maqtang."],
+    ["Ovoz berish", "Kimga ko'p ovoz tushsa, o'sha tashqarida qoladi."]
   ],
-  voiceHint: "Bir xonada yoki qo'ng'iroqda o'ynang. Kartalar va ovozlarni o'yin o'zi boshqaradi.",
+  howNext: "Keyingisi",
+  howDone: "Tushunarli",
 
   lobbyTitle: "Kutish xonasi",
   lobbyHint: "Kodni do'stlaringizga yuboring. 4 tadan 12 tagacha odam kerak.",

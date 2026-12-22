@@ -1,7 +1,7 @@
 /*
  * BUNKER — what a bot says: one short plate at the person, a few seconds.
  * On the 3D table it lies on its own layer and looks for a free place near the name tag: never on a name,
- * a card or a button. On the flat screen js/ui.js puts it into the person's row.
+ * a card or a button. On the flat screen js/ui.js puts it into the person's row; while that row is not on the screen, the plate lies at the bottom.
  *   BUNKER_SAY.show(playerId, lineId, name, redraw)   BUNKER_SAY.current() -> { pid, text } | null   BUNKER_SAY.clear()
  */
 (function (root) {
@@ -10,7 +10,7 @@
   // what the plate must not lie on
   const BUSY = ".tag3, button, .hc, .lift-card, .lift-note, .ballot-paper, .ballot-wait, .status p, .vote-nums, .opened-card, .opened-name, .found, .ev-card, .ev-cards .sc, .ev-room, .toast, .said, .tb-timer";
   const READING = ".menu, .g3:is(.has-over, .has-see, .has-look, .has-lift)"; // somebody is reading: the plate waits
-  let box = null, now = null, timer = null, frame = 0, place = null, done = null;
+  let box = null, now = null, timer = null, frame = 0, slow = null, place = null, done = null;
 
   const lineOf = (id) => (root.BUNKER_LINES || []).find((l) => l.id === id);
   const current = () => { const l = now && lineOf(now.id); return l ? { pid: now.pid, name: now.name, text: l[I.lang] || l.en } : null; };
@@ -29,8 +29,13 @@
   function seek() {
     frame = 0;
     const c = current();
-    if (!c || !document.body.classList.contains("is-3d")) { box.hidden = true; return; }
-    frame = root.requestAnimationFrame(seek);
+    if (!c) { box.hidden = true; return; }
+    const flat = !document.body.classList.contains("is-3d");
+    if (flat) {                                       // looked at five times a second is enough here: the page may be scrolled
+      frame = root.requestAnimationFrame(() => { frame = -1; slow = setTimeout(seek, 200); });
+      const row = document.querySelector("#app .said-line"), r = row && row.getBoundingClientRect(), bar = document.querySelector("#app .topbar");
+      if (r && r.top >= (bar ? bar.getBoundingClientRect().bottom : 0) && r.bottom <= root.innerHeight) { box.hidden = true; return; }
+    } else frame = root.requestAnimationFrame(seek);
     if (document.querySelector(READING)) { box.hidden = true; return; }
     const [name, text] = box.children;
     if (name.textContent !== c.name) name.textContent = c.name;
@@ -42,7 +47,7 @@
     const tag = document.querySelector('.stage .tag3[data-pid="' + root.CSS.escape(c.pid) + '"]');
     const a = tag && shown(tag) ? tag.getBoundingClientRect() : null;
     const W = root.innerWidth, H = root.innerHeight, w = box.offsetWidth, h = box.offsetHeight;
-    const ax = a ? (a.left + a.right) / 2 : W / 2, ay = a ? a.top : H * .18;
+    const ax = a ? (a.left + a.right) / 2 : W / 2, ay = a ? a.top : flat ? H : H * .18;
     const clamp = (x) => Math.max(6, Math.min(W - w - 6, x));
     // stay where it is while that place is free and the person has not moved away
     if (place && Math.abs(place.ax - ax) < 40 && Math.abs(place.ay - ay) < 40 && free(place.x, place.y, w, h, taken)) { put(place); return; }
@@ -62,6 +67,7 @@
   function clear() {
     clearTimeout(timer);
     if (frame) root.cancelAnimationFrame(frame);
+    clearTimeout(slow);
     frame = 0; now = null; place = null;
     if (box) box.hidden = true;
     const f = done; done = null;
@@ -75,8 +81,8 @@
     // on the flat screen somebody else's opened card may lie over the row for its four seconds
     const flat = !document.body.classList.contains("is-3d");
     timer = setTimeout(clear, (flat ? 6000 : 2600) + lineOf(id)[I.lang === "uz" ? "uz" : "en"].length * 35);
-    if (!frame) seek();
     if (redraw) redraw();
+    if (!frame) seek();
   }
   root.BUNKER_SAY = { show, clear, current };
 })(window);

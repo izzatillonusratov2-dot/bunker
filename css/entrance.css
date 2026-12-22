@@ -65,6 +65,7 @@ button.tag3::after { content: ""; position: absolute; inset: -8px -2px; }
   .guests:not(.is-few) .tag3-note { display: none; }
   .guests.is-few .tag3 { max-width: 168px; }
   .guests.is-many .tag3 { font-size: 14px; max-width: 90px; padding: 7px 8px 4px; }
+  .guests.is-many button.tag3::after { inset: -10px -2px; }
   .guests .tag3.is-marked { font-size: 18px; max-width: 150px; padding: 10px 15px 7px; z-index: 2; }
 }
 /* without 3D the names stand in front of the door */
@@ -72,10 +73,6 @@ button.tag3::after { content: ""; position: absolute; inset: -8px -2px; }
 .no-hall .guests [data-guest] { position: relative; visibility: visible; min-height: 36px; background: rgba(5, 7, 10, .5); }
 
 /* ---------- menu and settings ---------- */
-.door-rules { counter-reset: r; padding: 2px 2px 10px; display: grid; gap: 10px; }
-.door-rules li { counter-increment: r; display: grid; grid-template-columns: 24px 1fr; font: 600 16.5px/1.32 var(--f); color: #e6ebf2; }
-.door-rules li::before { content: counter(r); font: 700 19px/1.05 var(--ft); color: #ff6168; }
-.door-voice { padding: 2px 2px 14px; font: 600 15.5px/1.32 var(--f); color: var(--soft); }
 .menu.door-set { position: absolute; left: 14px; right: 14px; top: auto; bottom: 100%; width: auto; margin: 0 0 8px; }
 .set-row { justify-content: space-between; margin: 0; }
 .set-row b { min-width: 2.2em; font: 700 17px/1 var(--f); color: var(--soft); text-align: right; }
@@ -119,3 +116,24 @@ button.tag3::after { content: ""; position: absolute; inset: -8px -2px; }
 @media (min-width: 1024px) { .pl-in input { height: 60px; font-size: 20px; } .is-glass .door-form .door-main { font-size: 23px; } }
 @media (min-width: 700px) and (max-height: 560px) { .door-low { padding-bottom: 10px; } .door-line { font-size: 16px; margin-bottom: 7px; } }
 @media (prefers-reduced-motion: reduce) { .entrance, .hall canvas, body.is-door #app, .knob, .knob::after { transition: none; } }
+
+/* ---------- how it works: three cards on the door (js/howto.js) ---------- */
+.how { position: fixed; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
+.how[hidden] { display: none; }
+.how-pile { position: relative; width: var(--card-w); aspect-ratio: 63 / 88; }
+.how-card { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: none; text-align: left; pointer-events: auto; -webkit-tap-highlight-color: transparent; transition: transform 220ms cubic-bezier(.2, .9, .3, 1.1); }
+.how-card .bk-card { --card-w: inherit; width: 100%; } .how-card .bk-card__text { min-height: 34cqw; }
+.how-card:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.how-card.is-0 { transform: rotate(-1.2deg); } .how-card.is-1 { transform: translate(9px, 5px) rotate(3deg); } .how-card.is-2 { transform: translate(-8px, 8px) rotate(-4.5deg); }
+.how-card.is-1, .how-card.is-2 { pointer-events: none; }
+.how-card.is-away { pointer-events: none; animation: howAway 300ms ease-in both; left: calc(50% - var(--card-w) / 2); right: auto; width: var(--card-w); top: auto; bottom: auto; height: calc(var(--card-w) * 88 / 63); }
+@keyframes howAway { from { transform: rotate(-1.2deg); } to { transform: translate(-90vw, -14px) rotate(-24deg); } }
+.how-1 .bk-card { --c: #2a323d; } .how-2 .bk-card { --c: #1f4a75; } .how-3 .bk-card { --c: #8d0c14; }
+.how-card .bk-card__face { background: radial-gradient(110% 100% at 50% 48%, transparent 52%, rgba(4, 5, 8, .62)), url("../assets/cards/pictures/profession.webp") 50% 52% / cover no-repeat #0c0e12; }
+.how-1 .bk-card__face { background-image: radial-gradient(110% 100% at 50% 48%, transparent 52%, rgba(4, 5, 8, .62)), url("../assets/entrance/poster.webp"); background-size: auto, auto 190%; background-position: 0 0, 50% 28%; }
+.how-3 .bk-card__face { background-image: radial-gradient(110% 100% at 50% 48%, transparent 52%, rgba(4, 5, 8, .62)), url("../assets/cards/pictures/outside.webp"); }
+.how-btns { display: flex; gap: 8px; pointer-events: auto; } .how-btns .pl { min-width: 104px; min-height: 44px; }
+.how.is-all { justify-content: flex-end; padding-bottom: 14px; box-sizing: border-box; } .how.is-all .how-pile { display: flex; justify-content: center; gap: 26px; width: auto; aspect-ratio: auto; }
+.how.is-all .how-card { position: relative; inset: auto; width: var(--card-w); aspect-ratio: 63 / 88; pointer-events: auto; transform: rotate(-1.4deg); } .how.is-all .how-card.is-1 { transform: translateY(6px) rotate(.6deg); } .how.is-all .how-card.is-2 { transform: rotate(1.6deg); }
+.how.is-all .how-btns .pl { min-width: 190px; }
+@media (prefers-reduced-motion: reduce) { .how-card { transition: none; } }

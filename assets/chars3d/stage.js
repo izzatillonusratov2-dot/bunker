@@ -17,7 +17,10 @@ const base = new URL("./", import.meta.url).href, gl = new GLTFLoader();
 /** People are stored as gzipped .glb files (tools/slim.py). */
 export const unpack = async (u) => { const r = await fetch(base + u).catch(() => fetch(base + u)); if (!r.ok) throw new Error(`${r.status} ${u}`); return gl.parseAsync(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), ""); };
 /** Phones get the textures at half size: nobody can see the difference there, and twelve people fit in memory. */
-export const SMALL = Math.min(screen.width, screen.height) < 700, shrink = (root) => { const done = new Set(); root.traverse((o) => { for (const m of [o.material].flat()) for (const k of ["map", "normalMap"]) { const t = m?.[k]; if (!t || done.has(t)) continue; done.add(t); const w = t.image.width, h = t.image.height; if (w <= 512) continue; const c = document.createElement("canvas"); c.width = w / 2; c.height = h / 2; c.getContext("2d").drawImage(t.image, 0, 0, w / 2, h / 2); t.image.close?.(); t.image = c; t.needsUpdate = true; } }); };
+export const SMALL = Math.min(screen.width, screen.height) < 700, shrink = async (root) => { const all = new Set(); root.traverse((o) => { for (const m of [o.material].flat()) for (const k of ["map", "normalMap"]) if (m?.[k]) all.add(m[k]); }); for (const t of all) { const w = t.image.width, h = t.image.height; if (w <= 512) continue; const c = document.createElement("canvas"); c.width = w / 2; c.height = h / 2; c.getContext("2d").drawImage(t.image, 0, 0, w / 2, h / 2); t.image.close?.(); t.image = c; t.needsUpdate = true; await breath(); } };
+/** Between two pieces of work the screen may be drawn. */
+export const breath = () => new Promise((ok) => setTimeout(ok));
+const FINE = { ratio: 2, shadow: 2048, lamps: 1, alive: 99 }; export const quality = () => globalThis.BUNKER_QUALITY || { now: FINE, frame() {}, rest() {}, on: () => () => {} };
 
 /** Small corrections of the materials, the same wherever people are shown. */
 const PAINT = { soft: 1.12, firm: 1.18 }; export const tune = (o) => { const m = o.material; if (o.name.startsWith("eyes")) { m.roughness = .07; m.envMapIntensity = 1.5; } if (m.name === "metal") { m.envMapIntensity = 2.2; m.metalness = .55; } for (const k in PAINT) if (m.name.startsWith(k)) m.color.setScalar(PAINT[k]); if (/^(skin|hands)/.test(m.name)) m.color.setRGB(.94, .99, 1.08); if (m.name.startsWith("jacket")) m.color.setScalar(.98); };
@@ -32,7 +35,7 @@ export function steam() {
 /** box: the element to draw in. calm: no camera swings. busy(on): somebody is being loaded. */
 export async function createStage(box, { calm = false, busy: onBusy = () => {} } = {}) {
   const off = new AbortController();
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; box.append(renderer.domElement);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); renderer.setPixelRatio(Math.min(devicePixelRatio, quality().now.ratio)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; box.append(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .05, 200); camera.position.set(0, EYE, CAM_Z);
 
   const tl = new THREE.TextureLoader(), tex = async (u) => { const t = await tl.loadAsync(base + u); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
@@ -66,7 +69,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   function person(id) {
     return people[id] ??= (async () => {
       if (!busy++) onBusy(true); try {
-        const [kind, n] = id.split(" "), c = byId[kind], cfg = { ...c, tune, tableY: TABLE_H, tableR: TABLE_R }, file = await (files[kind] ??= unpack(`cast/${kind}.glbz?${c.v}`).catch((e) => { delete files[kind]; throw e; })); if (SMALL) shrink(file.scene); const g = n ? stranger(file, cfg, +n) : new Person(file, cfg); if (!n) delete files[kind]; g.still = g.root.getObjectByName("still"); g.stillHome = g.still?.position.clone(); g.id = id; g.name = n ? `Number ${n}` : c.en; g.root.visible = false; scene.add(g.root); return g;
+        const [kind, n] = id.split(" "), c = byId[kind], cfg = { ...c, tune, tableY: TABLE_H, tableR: TABLE_R }, file = await (files[kind] ??= unpack(`cast/${kind}.glbz?${c.v}`).catch((e) => { delete files[kind]; throw e; })); if (SMALL) await (file.small ??= shrink(file.scene)); const g = n ? stranger(file, cfg, +n) : new Person(file, cfg); if (!n) delete files[kind]; g.still = g.root.getObjectByName("still"); g.stillHome = g.still?.position.clone(); g.id = id; g.name = n ? `Number ${n}` : c.en; g.root.visible = false; scene.add(g.root); return g;
       } catch (e) { delete people[id]; throw e; } finally { if (!--busy) onBusy(false); }
     })();
   }
@@ -80,18 +83,36 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   function wipe(root) { root.traverse((o) => { o.geometry?.dispose(); o.skeleton?.dispose(); for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); }
 
   let here = [];
+  /* Whoever is outside the picture is not drawn. The ball round a person is set by hand: three.js would have to count it from every single point. */
+  const ball = new THREE.Sphere(), view = new THREE.Frustum(), both = new THREE.Matrix4();
+  const round1 = (g, s) => s.set(tmp2.set(g.root.position.x, g.root.position.y + 1.42, g.root.position.z), 1.05), tmp2 = new V();
+  function bounds(g) { g.root.updateMatrixWorld(true); g.root.traverse((o) => { if (!o.isMesh) return; o.boundingSphere = round1(g, new THREE.Sphere()).applyMatrix4(both.copy(o.matrixWorld).invert()); o.frustumCulled = true; }); }
+
+  /* A new person is sent to the graphics card piece by piece, one piece per picture: drawn alone into one pixel, and the real picture is painted over it at once. */
+  const WAITS = 5, ALONE = 6, spare = new THREE.PerspectiveCamera(40, 1, .05, 200), sent = new WeakSet(); spare.layers.set(ALONE); let queue = [], running = false;
+  function send(o) {
+    for (const l of scene.children) if (l.isLight) l.layers.enable(ALONE); const m = renderer.shadowMap, auto = m.autoUpdate, need = m.needsUpdate, cull = o.frustumCulled; o.layers.set(ALONE); o.frustumCulled = false; m.autoUpdate = m.needsUpdate = false;
+    spare.position.copy(camera.position); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true); renderer.render(scene, spare); renderer.setScissorTest(false); renderer.setScissor(0, 0, W, H);
+    o.layers.set(WAITS); o.frustumCulled = cull; m.autoUpdate = auto; m.needsUpdate = need; sent.add(o.geometry);
+  }
+  const inTurn = (o) => running ? new Promise((ok) => queue.push([o, ok])) : (send(o), breath());
   /** Put somebody on chair i of n. */
   function place(g, i, n) {
     const { full, a, r, x, z } = chair(i, n), size = g.cfg.scale * (full ? .92 : 1);
     g.slot = { i, n }; g.angle = a; g.root.position.set(x, TABLE_H - (TABLE_H - SIT) * size, z); g.root.rotation.y = Math.PI - r; g.root.scale.setScalar(size); g.close = n > 2 ? .42 : 0;      // small people sit higher, so everyone's hands rest on the table; a full table sits back a little, elbows in
     if (g.still) g.still.position.copy(g.stillHome).add(n > 2 ? new V(full && i === n - 1 ? -.37 : -.27, 0, full ? .35 : .275) : new V());      // their things stand beside them, or in front of them when there are neighbours; the last seat has a painted mug to avoid
+    bounds(g);
   }
   /** Seat these people round the table. One sits opposite you, a full table leaves only your own chair free, with some room for your elbows, so a raised arm beside you does not hide the others. */
   function seat(list) { for (const g of here) g.root.visible = false; here = list; list.forEach((g, i) => { place(g, i, list.length); g.root.visible = true; g.eyes = "you"; }); }
   /** Send a person to the graphics card before anybody sees them, so they can appear within one picture. */
   async function ready(p) {
-    if (here.includes(p)) return; p.root.visible = true; const done = compile(p.root, camera, scene); p.root.visible = false; await done;
-    const maps = new Set(); p.root.traverse((m) => { for (const k of ["map", "normalMap"]) if (m.material?.[k]) maps.add(m.material[k]); }); for (const t of maps) { renderer.initTexture(t); await new Promise((ok) => setTimeout(ok)); }
+    if (here.includes(p)) return; const all = []; p.root.traverse((o) => { if (o.isMesh) { o.layers.set(WAITS); all.push(o); } }); p.root.visible = true;
+    try { await sendAll(p, all); } finally { all.forEach((o) => o.layers.set(0)); if (!here.includes(p)) p.root.visible = false; }
+  }
+  async function sendAll(p, all) {
+    await compile(p.root, camera, scene); const maps = new Set(); p.root.traverse((m) => { for (const k of ["map", "normalMap"]) if (m.material?.[k]) maps.add(m.material[k]); }); for (const t of maps) { renderer.initTexture(t); await breath(); }
+    for (const o of all) if (!sent.has(o.geometry) && !gone) await inTurn(o);
   }
   /** One person on this chair, looking the same way as whoever sat there before. */
   function sit(p, i, n, was) {
@@ -150,13 +171,23 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   }
   let gone = false;
   function target(g) { const e = g.eyes; if (e?.headPos) return e.headPos(tmp).clone(); const s = Math.sin(g.root.rotation.y), c = Math.cos(g.root.rotation.y); if (e === "table") return g.root.position.clone().add(new V(s * .9, .78 - g.root.position.y, c * .9)); if (e === "away") return g.root.position.clone().add(new V(s * 1.6 + c * 1.3, 1.95 - g.root.position.y, c * 1.6 - s * 1.3)); return you; }
-  let last = performance.now();
-  function frame(time, fixed) {
-    const dt = fixed ?? Math.min(.05, Math.max(0, (time - last) / 1000)); last = time; if (S.other) { S.other(dt); return; } S.tick?.(dt, time); for (const g of here) g.update(dt, target(g)); move(dt);
-    camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); S.after?.(dt); renderer.render(scene, camera);
+  let last = performance.now(), count = 0;
+  /** How fine everything is drawn (js/quality.js). Changed between two pictures, so nothing flickers. */
+  const fine = quality(), grade = (q) => { renderer.setPixelRatio(Math.min(devicePixelRatio, q.ratio)); if (lamp.shadow.mapSize.x !== q.shadow) { lamp.shadow.mapSize.set(q.shadow, q.shadow); lamp.shadow.map?.dispose(); lamp.shadow.map = null; } renderer.shadowMap.autoUpdate = q.lamps === 1; renderer.shadowMap.needsUpdate = true; }, deaf = fine.on(grade); grade(fine.now);
+  const moves = (g) => !!g.speech || g.mic > .02 || g.cur !== g.act.idle;
+  /** Everybody lives. Whoever is outside the picture, and on a slow phone whoever only sits there, is moved in every third picture. */
+  function live(dt) {
+    let left = fine.now.alive; if (left < here.length) left -= here.filter(moves).length;
+    here.forEach((g, i) => { const main = view.intersectsSphere(round1(g, ball)) && (moves(g) || left-- > 0); g.owed = (g.owed || 0) + dt; if (main || (count + i) % 3 === 0) { g.update(g.owed, target(g)); g.owed = 0; } });
   }
-  const run = (on) => { last = performance.now(); renderer.setAnimationLoop(on ? (t) => frame(t) : null); };
-  function dispose() { gone = true; run(false); pano.dispose(); patch.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); renderer.domElement.remove(); here = []; preparing.then(() => { wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
+  function frame(time, fixed) {
+    if (fixed === undefined) { if (busy || queue.length) fine.rest(); fine.frame(time - last); } count++; if (fine.now.lamps > 1 && count % fine.now.lamps === 0) renderer.shadowMap.needsUpdate = true;
+    const dt = fixed ?? Math.min(.05, Math.max(0, (time - last) / 1000)); last = time; if (S.other) { S.other(dt); return; } S.tick?.(dt, time); live(dt); move(dt);
+    camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); S.after?.(dt); if (queue.length) { const [o, ok] = queue.shift(); send(o); ok(); } renderer.render(scene, camera);
+  }
+  const run = (on) => { running = on; if (!on) flush(); fine.rest(); last = performance.now(); renderer.setAnimationLoop(on ? (t) => frame(t) : null); };
+  const flush = () => { const all = queue; queue = []; all.forEach(([, ok]) => ok()); };
+  function dispose() { gone = true; deaf(); run(false); pano.dispose(); patch.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); renderer.domElement.remove(); here = []; preparing.then(() => { wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
   size();
   Object.defineProperties(S, { here: { get: () => here }, W: { get: () => W }, H: { get: () => H } });
   return Object.assign(S, { renderer, scene, camera, room: room.material.uniforms, lamp, fill, JOBS, CAST, byId, person, release, seat, place, sit, leave, ready, swap, snap, recenter, look, size, toScreen, light, tint, side, tex, frame, run, dispose });

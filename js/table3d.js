@@ -312,6 +312,17 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     if (o && o.g && !(o.hold > clock) && o !== seatOf(active)) { hold(o, s && s.g ? s.g : "you", 2.6); o.g.feel("hurt", 2.6); }
   }
 
+  /** What the others make of an opened card: only its open side is used, the same for everybody. */
+  function gasp(pid, cat) {
+    const p = view.players.find((x) => x.id === pid), c = p && p.cards[cat], s = seatOf(pid); if (!c || !c.rev || cat === "biology") return;
+    const tags = window.BUNKER_ENGINE.tagsOf(cat, c.id), needs = (window.BUNKER_ENGINE.cardDef("catastrophe", view.catastrophe) || {}).needs || [], bad = tags.some((x) => ["contagious", "danger", "sick"].includes(x)), good = tags.some((x) => needs.includes(x));
+    if (!bad && !good) return;
+    present().filter((o) => o !== s && !(o.hold > clock)).sort(() => Math.random() - .5).slice(0, 3).forEach((o, i) => setTimeout(() => {
+      if (!alive || !o.g || o.out) return;
+      hold(o, s && s.g ? s.g : "you", 2.4); o.g.feel(bad ? any(tags.includes("contagious") ? ["shock", "worry"] : ["doubt", "worry"]) : any(["warm", "warm", "smug"]), 2.4);
+    }, 900 + i * 260));
+  }
+
   /** Called after update() with the events of the same message. */
   function events(list, v, first) {
     for (const e of list) {
@@ -324,6 +335,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
       }
       if (e.t === "excluded") { shock(e.pid); }
       if (e.t === "eventStart") shock();
+      if (e.t === "reveal" && v.phase !== "end") gasp(e.pid, e.cat);
       if (e.t === "react" && e.on) { if (e.kind === "liability") accuse(e.by, e.target); else { const s = seatOf(e.target); if (s && s.g && !(s.hold > clock)) s.g.feel("warm", 2); } }
       // the log does not say against whom a card was played, so only a card that opens somebody's papers for all (it names a category) points at them
       if (e.t === "cardPlayed") { if (e.cat && e.target !== e.pid) accuse(e.pid, e.target); else seatOf(e.pid)?.g?.feel("smug", 3); }
@@ -386,7 +398,11 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
 
   let seen = null;                   // you are reading this person's cards: the camera stays with them
   const spotOf = () => (seen && view && view.phase !== "lobby" ? (seatOf(seen) && !seatOf(seen).out ? seen : null) : active && seatOf(active) ? active : null);
-  function see(pid) { if ((pid || null) === seen) return; seen = pid || null; if (staying && seen) staying = null; if (!staying) lookAt(spotOf()); marks(); }
+  function see(pid) {
+    if ((pid || null) === seen) return; seen = pid || null; if (staying && seen) staying = null;
+    const s = seen && seatOf(seen); if (s && s.g && !s.out && !s.off) { hold(s, "you", 2.2); s.g.feel("doubt", 1.8); }      // whoever is looked at looks back
+    if (!staying) lookAt(spotOf()); marks();
+  }
   function lookAt(pid) {
     const s = pid && seatOf(pid);
     focus = s || null;
@@ -451,7 +467,9 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     const list = [];
     for (const s of seats) {
       if (s.g && !s.out) s.g.headPos(at).setY(at.y + .255); else at.set(s.head.x, s.out ? 1.06 : 1.46, s.head.z);
-      s.spot.lerp(at, dt ? ease : 1);
+      // a head that only sways does not take its name along: else two names side by side change places all the time
+      const off = s.spot.distanceTo(at); if (!dt || off > .1) s.drawn = true; else if (off < .015) s.drawn = false;
+      if (s.drawn) s.spot.lerp(at, dt ? ease : 1);
       const p = stage.toScreen(s.spot);
       if (round && s.out) { if (s.on !== false) { s.on = false; s.tag.style.visibility = "hidden"; } continue; }      // they stand out here, next to you
       const pick = !!picking && !picking.marked && !s.out && picking.cands.includes(s.pid);

@@ -22,7 +22,7 @@
     code: null, name: load("bunker-name") || "", local: LOCAL, dev: DEV,
     prefillCode: (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4),
     formError: null, goneKey: null, savedHost: null, net: null, elsewhere: null, // net: what is happening to the connection
-    ui: { expanded: new Set(), drawer: false, selected: null, sheet: null, rulesOpen: false,
+    ui: { expanded: new Set(), drawer: false, selected: null, sheet: null,
       tab: null, lift: null, turned: null, play: null, mark: null, menu: false, drag: null, // over the 3D table: open thing (table, news, bunker), lifted card, card just turned, special card being aimed, marked person
       see: null, look: null, cat: "profession", log: false, found: null, inked: {}, set: false }, // whose cards you read, which of them is up close, the category on the cloth, the log in the menu, the room just found, cards just stamped
     in3d: false, door: true, scene: null, out: false, fin: null, // js/finale.js: somebody is leaving, you stand outside, the pages of the ending
@@ -101,6 +101,7 @@
     hall3d(key, before);
     stage3d(key);
     app.anim.clear();
+    root.BUNKER_HOW.sync(app);
     updateTimers(true);
     const sk = document.querySelector(".skip-link"); if (sk) sk.textContent = t("skipLink");
     document.title = app.code && app.screen === "room" ? t("title") + " " + app.code : t("title");
@@ -141,9 +142,9 @@
   const h3 = { state: "off", api: null, no: 0, opening: false, crew: null, at: null };
   app.hall3d = h3;
   function loadHall() {
-    if (!can3d()) { h3.state = "failed"; return; }
+    if (!can3d()) { h3.state = "failed"; quiet(); return; }
     const no = ++h3.no;
-    h3.state = "loading";
+    h3.state = "loading"; quiet(); root.BUNKER_AHEAD.hall();
     import("./entrance3d.js").then((m) => m.mount(hallEl, { calm: reduced, onFail: () => { if (no === h3.no) { closeHall("failed"); render(); } }, onTap: tapHall })).then(async (api) => {
       if (no !== h3.no) { api.dispose(); return; }
       h3.api = api; h3.at = null; h3.crew = null;
@@ -152,14 +153,19 @@
       if (no !== h3.no) return;
       h3.state = "on"; api.run(true); hallEl.classList.add("is-on");
       hall3d(screenKey(), lastKey);
+      await api.ready(); rest();
     }).catch((e) => { console.warn("No 3D entrance:", e && e.message); if (no === h3.no) { closeHall("failed"); render(); } });
   }
   function closeHall(state) {
     h3.no++; h3.opening = h3.out = false;
     if (h3.api) { try { h3.api.dispose(); } catch (e) { /* already gone */ } }
-    h3.api = null; h3.state = state || "off"; h3.crew = null;
+    h3.api = null; h3.state = state || "off"; h3.crew = null; quiet();
     hallEl.classList.remove("is-on"); body.classList.remove("has-hall", "is-opening"); body.classList.add("no-hall");
   }
+  /** The order of loading (js/ahead.js): what somebody is waiting for goes first, the background sounds wait until then. */
+  let calmed = false;
+  function quiet() { Snd.wait(h3.state === "loading" || t3.state === "loading" || (h3.state === "on" && !calmed)); }
+  function rest() { const done = () => { calmed = true; quiet(); }; if (h3.state === "on") root.BUNKER_AHEAD.table().then(done); else done(); }
   /** Tell the hall who is here. Whoever was in the room before you came already stands there. */
   function crew(now) {
     if (!h3.api) return null;
@@ -201,8 +207,11 @@
   /** The host has started: the door opens, then the situation report is typed. */
   async function wayIn(key) {
     if (h3.state !== "on" || h3.api.state !== "shut") { if (h3.state === "loading") closeHall("off"); startBriefing(); return; }
-    h3.opening = true; body.classList.add("is-opening"); Snd.open();
-    const api = h3.api; await api.open();
+    h3.opening = true; body.classList.add("is-opening");
+    const api = h3.api, there = await Promise.race([api.ready(), sleep(2500)]);
+    if (api !== h3.api) return;
+    if (!there) { closeHall("off"); if (screenKey() === key) { startBriefing(); stage3d(key); } return; }      // a slow line: the way in is a picture this time
+    Snd.open(); await api.open();
     if (api !== h3.api) return;
     h3.opening = false; body.classList.remove("is-opening"); api.run(false);
     if (screenKey() === key) { startBriefing(); stage3d(key); }
@@ -242,9 +251,9 @@
     } catch (e) { return false; }
   }
   function open3d() {
-    if (!can3d()) { t3.state = "failed"; return; }
+    if (!can3d()) { t3.state = "failed"; quiet(); return; }
     const no = ++t3.no;
-    t3.state = "loading";
+    t3.state = "loading"; quiet();
     t3.timer = setTimeout(() => drop3d(no), 60000);
     import("./table3d.js").then((m) => m.mount(stageEl, { calm: reduced, onFail: () => drop3d(no), onTap: tapRoom })).then(async (api) => {
       if (no !== t3.no || t3.state !== "loading") { api.dispose(); return; }
@@ -254,8 +263,8 @@
       if (app.fin) api.mood(app.fin.mood || null);
       if (no !== t3.no || t3.state !== "loading") return;
       clearTimeout(t3.timer);
-      t3.state = "on";
-      stageEl.classList.add("is-ready");
+      t3.state = "on"; quiet();
+      stageEl.classList.add("is-ready"); body.classList.add("may-leave");      // now the hatch may be loaded, too
       // drawn while the room was still off, the screen is the flat one and would stay so until the next move
       const key = screenKey();
       if (!app.in3d && (key === "game" || key === "end")) render(); else stage3d(key);
@@ -265,7 +274,7 @@
     clearTimeout(t3.timer);
     t3.no++;
     if (t3.api) { try { t3.api.dispose(); } catch (e) { /* already gone */ } }
-    t3.api = null; t3.state = state; t3.outs = false;
+    t3.api = null; t3.state = state; t3.outs = false; quiet();
     stageEl.textContent = "";
     stageEl.classList.remove("is-ready");
   }
@@ -536,7 +545,7 @@
     if (!v.players || QUIET.includes(v.phase)) root.BUNKER_OPENED.clear();
     else root.BUNKER_OPENED.mine(v.phase === "reveal" && !!v.turn && v.turn.pid === v.you);
     if (v.phase === "lobby") { if (!v.roster.some((p) => p.id === ui.mark)) ui.mark = null; return; }
-    if (prev && prev.phase === "lobby") { ui.menu = ui.set = ui.rulesOpen = false; ui.mark = null; }
+    if (prev && prev.phase === "lobby") { ui.menu = ui.set = false; ui.mark = null; }
     if (v.phase === "end" && prev && prev.phase === "end") return;
     if (!v.players || v.phase === "end") { ui.tab = ui.lift = ui.turned = ui.play = ui.mark = ui.see = ui.look = ui.found = null; ui.menu = false; return; }
     if (!prev || prev.phase !== v.phase || prev.round !== v.round) { ui.mark = null; if (["event", "vote", "result", "revenge"].includes(v.phase)) ui.lift = ui.turned = ui.see = ui.look = ui.tab = null; }
@@ -557,6 +566,8 @@
   }
   function events(list, prev, first) {
     const v = app.view;
+    // somebody has voted: a knock, louder for your own; for whom it was nobody hears
+    if (v.phase === "vote" && v.vote && prev && prev.phase === "vote" && prev.vote) v.vote.voted.filter((id) => !prev.vote.voted.includes(id)).forEach((id) => Snd.vote(id === v.you));
     if (later && v.phase !== "event") { const id = later; later = null; if (v.phase === "reveal") { if (t3.state === "loading" || t3.state === "on") roomFound(id); else toast(t("featureFound", { feature: I.card("feature", id, { capacity: v.capacity }) })); } }
     const me = v.you;
     const N = (id) => UI.nameOf(v, id);
@@ -569,7 +580,7 @@
             clearTimeout(backTimer);
             backTimer = setTimeout(() => { if (app.ui.turned === e.cat) { app.ui.lift = app.ui.turned = null; render(); } }, 2300);
           }
-          if (v.phase !== "event") { Snd.flip(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 430); }
+          if (v.phase !== "event") { Snd.card(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 430); }
           if (e.pid !== me && e.why !== "event") opened(e.pid, e.cat); // an event shows the cards it opens itself
           break;
         case "feature":
@@ -581,8 +592,8 @@
           if (t3.state === "loading" || t3.state === "on") roomFound(e.id, first);
           else if (v.round > 1) toast(t("featureFound", { feature: I.card("feature", e.id, { capacity: v.capacity }) }));
           break;
-        case "eventStart": app.anim.add("event"); whenSeen(() => { Snd.flip(); setTimeout(() => Snd.stamp(true), reduced ? 0 : 260); vibrate(60); }); break;
-        case "event": if (v.phase === "event" && !list.some((x) => x.t === "eventStart")) { Snd.flip(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 300); } break;
+        case "eventStart": app.anim.add("event"); whenSeen(() => { Snd.event(); vibrate(60); }); break;
+        case "event": if (v.phase === "event" && !list.some((x) => x.t === "eventStart")) { Snd.card(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 300); } break;
         case "cardPlayed":
           if (e.target && e.target !== me && (root.BUNKER_ENGINE.cardDef("action", e.card).fx || {}).type === "cure") opened(e.target, "health");
           toast(t("cardPlayed", { name: N(e.pid), card: I.action(e.card).name }), "is-card", 5000);
@@ -886,7 +897,7 @@
     skipType() { if (h3.opening && h3.api) h3.api.skip(); finishBriefing(); },
     guest(d) { app.ui.mark = app.ui.mark === d.id ? null : d.id; app.ui.set = app.ui.menu = false; Snd.tick(); render(); focusOn(app.ui.mark ? ".door-tools .pl" : null); },
     doorSet() { app.ui.set = !app.ui.set; app.ui.menu = false; app.ui.mark = null; render(); focusOn(app.ui.set ? ".door-set button" : null); },
-    doorRules() { app.ui.rulesOpen = !app.ui.rulesOpen; render(); },
+    how() { app.ui.menu = app.ui.set = false; app.ui.mark = null; render(); root.BUNKER_HOW.show(); },
     leave() {
       const host = app.role === "host";
       if (!confirm(t(host ? "closeConfirm" : "leaveConfirm"))) return;
@@ -899,10 +910,10 @@
     skipScene() { cutScene(); },
     finNext() { const all = F.steps(app), n = all[all.indexOf(app.fin.step) + 1]; if (n) goPage(n); if (!["seal"].includes(n)) Snd.flip(); render(); focusOn(".fin-btns .pl, .peep"); },
     finGo(d) { goPage(d.v, true); Snd.flip(); render(); focusOn(".fin-btns .pl"); },
-    menu() { const ui = app.ui; if (ui.tab || ui.see) { ACT.shut(); return; } if (app.fin && app.view.phase === "end" && app.fin.step !== "table") { goPage("table"); render(); focusOn(".peep"); return; } ui.menu = !ui.menu; ui.log = ui.set = ui.rulesOpen = false; ui.lift = ui.turned = null; render(); focusOn(ui.menu ? ".menu-row" : ".menu-btn"); },
+    menu() { const ui = app.ui; if (ui.tab || ui.see) { ACT.shut(); return; } if (app.fin && app.view.phase === "end" && app.fin.step !== "table") { goPage("table"); render(); focusOn(".peep"); return; } ui.menu = !ui.menu; ui.log = ui.set = false; ui.lift = ui.turned = null; render(); focusOn(ui.menu ? ".menu-row" : ".menu-btn"); },
     log() { app.ui.log = !app.ui.log; render(); },
     // looking at things (js/look.js)
-    tab(d) { const ui = app.ui; ui.menu = false; ui.tab = d.v; ui.see = ui.look = ui.lift = ui.turned = ui.found = null; Snd.flip(); render(); focusOn(ui.tab === "table" ? ".over .sc[data-act], .col-name[data-act]" : ".menu-btn"); },
+    tab(d) { const ui = app.ui; ui.menu = false; ui.tab = d.v; ui.see = ui.look = ui.lift = ui.turned = ui.found = null; Snd[d.v === "news" ? "radio" : "flip"](); render(); focusOn(ui.tab === "table" ? ".over .sc[data-act], .col-name[data-act]" : ".menu-btn"); },
     shut() { const ui = app.ui; ui.tab = ui.see = ui.look = null; render(); focusOn(".menu-btn"); },
     cat(d) { app.ui.cat = d.cat; Snd.flip(); render(); },
     see(d) { const ui = app.ui; ui.menu = false; ui.see = d.id; ui.tab = ui.look = ui.lift = ui.turned = null; Snd.flip(); render(); focusOn(".theirs .sc[data-act]"); },
@@ -1073,6 +1084,7 @@
     if (ev.target.id === "code") { const p = ev.target.selectionStart; ev.target.value = ev.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); ev.target.setSelectionRange(p, p); }
   });
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && root.BUNKER_HOW.open) { root.BUNKER_HOW.close(true); return; }
     if (ev.key === "Escape" && app.door && (app.ui.menu || app.ui.set || app.ui.mark)) { const back = app.ui.menu ? ".menu-btn" : app.ui.set ? "[data-act='doorSet']" : "[data-guest='" + app.ui.mark + "']"; app.ui.menu = app.ui.set = false; app.ui.mark = null; render(); focusOn(back); }
     if (ev.key === "Escape" && app.in3d) { if (app.scene) cutScene(); else if (app.ui.look) ACT.shutLook(); else if (app.ui.lift) ACT.drop({}); else if (app.ui.play) ACT.stopPlay({}); else if (app.ui.mark) ACT.unmark({}); else if (app.ui.tab || app.ui.see || app.ui.menu || (app.fin && app.fin.step && app.fin.step !== "table")) ACT.menu({}); }
   });
