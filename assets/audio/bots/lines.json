@@ -1,0 +1,774 @@
+{
+ "accused0": {
+  "en": "Why is everybody looking at me?",
+  "uz": "Nega hamma menga qarayapti?"
+ },
+ "accused1": {
+  "en": "Hear me out first.",
+  "uz": "Avval gapimni eshitinglar."
+ },
+ "accused10": {
+  "en": "Come on, let's stay calm.",
+  "uz": "Keling, tinch gaplashaylik."
+ },
+ "accused2": {
+  "en": "Open your own card first.",
+  "uz": "Oldin o'z kartangizni oching."
+ },
+ "accused3": {
+  "en": "There are more dangerous people here.",
+  "uz": "Mendan xavfliroqlar ham bor bu yerda."
+ },
+ "accused4": {
+  "en": "Do you have any proof?",
+  "uz": "Isbotingiz bormi?"
+ },
+ "accused5": {
+  "en": "All right, I'll remember that.",
+  "uz": "Xo'p, buni eslab qolaman."
+ },
+ "accused6": {
+  "en": "What have I ever done to you?",
+  "uz": "Men sizga nima yomonlik qildim?"
+ },
+ "accused8": {
+  "en": "I'm young, but hear me out.",
+  "uz": "Yosh bo'lsam ham, gapimni eshitinglar."
+ },
+ "accused9": {
+  "en": "I'm not a child. You can't scare me.",
+  "uz": "Men bola emasman, qo'rqitolmaysiz."
+ },
+ "agree0": {
+  "en": "I think so too.",
+  "uz": "Men ham shunday o'ylayapman."
+ },
+ "agree1": {
+  "en": "That's right.",
+  "uz": "To'g'ri gap."
+ },
+ "agree2": {
+  "en": "I agree.",
+  "uz": "Qo'shilaman."
+ },
+ "agree3": {
+  "en": "The cards say the same.",
+  "uz": "Kartalar ham shuni aytyapti."
+ },
+ "agree4": {
+  "en": "I agree. I'm surprised too.",
+  "uz": "Qo'shilaman. O'zim ham hayronman."
+ },
+ "card0": {
+  "en": "I didn't expect that card.",
+  "uz": "Bu kartani kutmagandim."
+ },
+ "card1": {
+  "en": "Why now?",
+  "uz": "Nega aynan hozir?"
+ },
+ "card2": {
+  "en": "Now it's getting interesting.",
+  "uz": "Ana endi qizidi."
+ },
+ "change_bad0": {
+  "en": "I took this one's side. Now I don't know.",
+  "uz": "Yonini olgandim, endi bilmayman."
+ },
+ "change_bad1": {
+  "en": "That card changed my mind.",
+  "uz": "Bu kartadan keyin fikrim o'zgardi."
+ },
+ "change_bad2": {
+  "en": "I take it back.",
+  "uz": "Gapimni qaytarib olaman."
+ },
+ "change_good0": {
+  "en": "I've changed my mind. Keep this one.",
+  "uz": "Fikrim o'zgardi, u qolsin."
+ },
+ "change_good1": {
+  "en": "I was wrong. That's a good card.",
+  "uz": "Adashibman, kartasi yaxshi ekan."
+ },
+ "change_good2": {
+  "en": "Now that's different!",
+  "uz": "Mana bu boshqa gap!"
+ },
+ "defense0": {
+  "en": "Keep me. I'll be useful.",
+  "uz": "Meni qoldiringlar, foydam tegadi."
+ },
+ "defense1": {
+  "en": "If I go, who does the work?",
+  "uz": "Men ketsam, ishni kim qiladi?"
+ },
+ "defense2": {
+  "en": "Look at the other cards too.",
+  "uz": "Boshqalarning kartasiga ham qaranglar."
+ },
+ "defense3": {
+  "en": "Give me one more round.",
+  "uz": "Yana bir raund beringlar."
+ },
+ "defense4": {
+  "en": "I haven't hurt anybody.",
+  "uz": "Men hech kimga yomonlik qilmadim."
+ },
+ "defense6": {
+  "en": "I'll wash the dishes. Yes, you heard me.",
+  "uz": "Idishlarni men yuvaman. Ha, eshitdinglar."
+ },
+ "defense7": {
+  "en": "What am I going to tell Mum?",
+  "uz": "Onamga endi nima deyman?"
+ },
+ "defense8": {
+  "en": "I still have so many plans. Keep me.",
+  "uz": "Hali rejalarim ko'p, chiqarmanglar."
+ },
+ "defense9": {
+  "en": "I've seen a lot. My advice will help you.",
+  "uz": "Ko'pni ko'rganman, maslahatim asqotadi."
+ },
+ "disagree0": {
+  "en": "I don't agree.",
+  "uz": "Qo'shilmayman."
+ },
+ "disagree1": {
+  "en": "No, I see it differently.",
+  "uz": "Yo'q, men boshqacha o'ylayman."
+ },
+ "disagree2": {
+  "en": "Look at that card again.",
+  "uz": "Kartasiga yana bir qaranglar."
+ },
+ "disagree4": {
+  "en": "Interesting idea. Wrong, but interesting.",
+  "uz": "Qiziq fikr. Noto'g'ri, lekin qiziq."
+ },
+ "event0": {
+  "en": "I didn't see that coming.",
+  "uz": "Buni kutmagandim."
+ },
+ "event1": {
+  "en": "What do we do now?",
+  "uz": "Endi nima qilamiz?"
+ },
+ "event2": {
+  "en": "Don't panic, we'll find a way.",
+  "uz": "Vahima qilmanglar, yo'li topiladi."
+ },
+ "event3": {
+  "en": "Well, that's just great.",
+  "uz": "Ana xolos."
+ },
+ "event_bad0": {
+  "en": "It was hard enough already.",
+  "uz": "Shusiz ham qiyin edi."
+ },
+ "event_bad1": {
+  "en": "Let's be careful now.",
+  "uz": "Endi ehtiyot bo'laylik."
+ },
+ "event_good0": {
+  "en": "Finally, some good news.",
+  "uz": "Xayriyat, bitta yaxshi xabar."
+ },
+ "event_good1": {
+  "en": "We really needed that.",
+  "uz": "Bu bizga juda kerak edi."
+ },
+ "gone0": {
+  "en": "That was hard, but we had no choice.",
+  "uz": "Qiyin bo'ldi, lekin iloji yo'q edi."
+ },
+ "gone1": {
+  "en": "I just hope I'm not next.",
+  "uz": "Ishqilib, keyingisi men bo'lmay."
+ },
+ "gone2": {
+  "en": "Maybe we were wrong.",
+  "uz": "Balki adashgandirmiz."
+ },
+ "gone3": {
+  "en": "I've never had to decide anything like that.",
+  "uz": "Umrimda bunaqa qaror qilmaganman."
+ },
+ "gone4": {
+  "en": "I've said many goodbyes. It's still hard.",
+  "uz": "Ko'p xayrlashganman, baribir og'ir."
+ },
+ "good_build0": {
+  "en": "This is who will fix things.",
+  "uz": "Buzilganini shu odam tuzatadi."
+ },
+ "good_build1": {
+  "en": "This one can build things. Let's keep them.",
+  "uz": "Ish biladigan odam, qoldiraylik."
+ },
+ "good_def0": {
+  "en": "With this one we can sleep in peace.",
+  "uz": "U bo'lsa, tinch uxlaymiz."
+ },
+ "good_def1": {
+  "en": "This person can protect us.",
+  "uz": "Bizni shu odam himoya qiladi."
+ },
+ "good_food0": {
+  "en": "With this one we won't go hungry.",
+  "uz": "U bilan och qolmaymiz."
+ },
+ "good_food1": {
+  "en": "This one solves our food problem.",
+  "uz": "Ovqat masalasini u hal qiladi."
+ },
+ "good_med0": {
+  "en": "If we get ill, we'll need this one.",
+  "uz": "Kasal bo'lsak, shu odam kerak."
+ },
+ "good_med1": {
+  "en": "If somebody gets ill, this one is our hope.",
+  "uz": "Davolashda umidimiz shu odamdan."
+ },
+ "good_sci0": {
+  "en": "We need somebody with knowledge. Here they are.",
+  "uz": "Bizga bilimli odam kerak, mana u."
+ },
+ "good_sci1": {
+  "en": "This one knows what to do.",
+  "uz": "Nima qilishni shu odam biladi."
+ },
+ "grudge0": {
+  "en": "This one blamed me. I remember.",
+  "uz": "Bu odam meni ayblagandi, esimda."
+ },
+ "grudge1": {
+  "en": "This one spoke against me. Why trust them?",
+  "uz": "Menga qarshi gapirdi, qanday ishonay?"
+ },
+ "grudge2": {
+  "en": "This one blamed me first.",
+  "uz": "Avval u meni aybladi."
+ },
+ "need_build0": {
+  "en": "If something breaks, who fixes it?",
+  "uz": "Biror narsa buzilsa, kim tuzatadi?"
+ },
+ "need_build1": {
+  "en": "We need somebody good at repairs.",
+  "uz": "Bizga qo'li gul usta kerak."
+ },
+ "need_def0": {
+  "en": "Who's going to protect us?",
+  "uz": "Bizni kim himoya qiladi?"
+ },
+ "need_def1": {
+  "en": "What if somebody breaks the door down?",
+  "uz": "Eshikni birov buzsa-chi?"
+ },
+ "need_food0": {
+  "en": "What will we eat tomorrow?",
+  "uz": "Ertaga nima yeymiz?"
+ },
+ "need_food1": {
+  "en": "We still have no plan for food.",
+  "uz": "Ovqat masalasi hali ochiq."
+ },
+ "need_med0": {
+  "en": "If we get ill, who will treat us?",
+  "uz": "Kasal bo'lsak, kim davolaydi?"
+ },
+ "need_med1": {
+  "en": "We still have nobody to treat people.",
+  "uz": "Davolaydigan odam hali yo'q."
+ },
+ "need_sci0": {
+  "en": "We need somebody who knows science.",
+  "uz": "Bizga ilmi bor odam kerak."
+ },
+ "need_sci1": {
+  "en": "Who can explain what happened?",
+  "uz": "Nima bo'lganini kim tushuntiradi?"
+ },
+ "open_baggage0": {
+  "en": "This is what I brought.",
+  "uz": "Mana, shuni olib keldim."
+ },
+ "open_baggage1": {
+  "en": "We're going to need this in there.",
+  "uz": "Bunkerda bu albatta kerak bo'ladi."
+ },
+ "open_baggage2": {
+  "en": "Take me and you get this too.",
+  "uz": "Meni olsangiz, buni ham olasiz."
+ },
+ "open_baggage3": {
+  "en": "I haggled for an hour to get this.",
+  "uz": "Bozorda bir soat savdolashganman."
+ },
+ "open_biology0": {
+  "en": "Age doesn't matter, work does.",
+  "uz": "Yosh muhim emas, ish muhim."
+ },
+ "open_biology1": {
+  "en": "There you go, nothing to hide.",
+  "uz": "Mana, yashiradigan narsam yo'q."
+ },
+ "open_biology2": {
+  "en": "Now you've seen mine. Your turn.",
+  "uz": "Meni ko'rdinglar, endi sizlar oching."
+ },
+ "open_biology3": {
+  "en": "That's my age, but I'm still strong.",
+  "uz": "Yoshim shu, lekin kuchim yetadi."
+ },
+ "open_biology4": {
+  "en": "No wedding questions, please.",
+  "uz": "Endi \"qachon to'y?\" demanglar."
+ },
+ "open_fact0": {
+  "en": "I've never told anybody this.",
+  "uz": "Buni hech kimga aytmagandim."
+ },
+ "open_fact1": {
+  "en": "That's my secret. You be the judge.",
+  "uz": "Sirim shu. O'zingiz xulosa qiling."
+ },
+ "open_fact2": {
+  "en": "Yes, it's true. Why hide it?",
+  "uz": "Ha, rost. Yashirib nima qilaman."
+ },
+ "open_fact3": {
+  "en": "Only the whole street knew this.",
+  "uz": "Bu sirni faqat butun mahalla bilardi."
+ },
+ "open_health0": {
+  "en": "That's my health. I'm not hiding it.",
+  "uz": "Sog'lig'im shu. Yashirmadim."
+ },
+ "open_health1": {
+  "en": "Don't throw me out because of this.",
+  "uz": "Shunga qarab meni chiqarmanglar."
+ },
+ "open_health2": {
+  "en": "Now show us yours.",
+  "uz": "Endi sizlar ham ko'rsatinglar."
+ },
+ "open_health3": {
+  "en": "I never lie about my health. Today.",
+  "uz": "Sog'liq haqida yolg'on gapirmayman. Bugun."
+ },
+ "open_hobby0": {
+  "en": "That's what I do in my free time.",
+  "uz": "Bo'sh vaqtimda shu bilan bandman."
+ },
+ "open_hobby1": {
+  "en": "This can help you too.",
+  "uz": "Bundan sizlarga ham foyda bor."
+ },
+ "open_hobby2": {
+  "en": "I can teach you, if you like.",
+  "uz": "Xohlasangiz, sizlarga ham o'rgataman."
+ },
+ "open_hobby3": {
+  "en": "I learned it online, so I'm an expert.",
+  "uz": "Internetdan o'rganganman, demak ustaman."
+ },
+ "open_phobia0": {
+  "en": "It's not easy to say, but it's true.",
+  "uz": "Aytish oson emas, lekin shunaqa."
+ },
+ "open_phobia1": {
+  "en": "This won't bother anybody.",
+  "uz": "Bu hech kimga xalaqit bermaydi."
+ },
+ "open_phobia2": {
+  "en": "Please don't laugh.",
+  "uz": "Faqat kulmanglar, iltimos."
+ },
+ "open_phobia3": {
+  "en": "I've been hiding this for a long time.",
+  "uz": "Buni ko'pdan beri yashirib yurgandim."
+ },
+ "open_profession0": {
+  "en": "That's my job. You'll need me.",
+  "uz": "Kasbim shu. Kerak bo'laman."
+ },
+ "open_profession1": {
+  "en": "I'm good at my job.",
+  "uz": "Ishimni yaxshi bilaman."
+ },
+ "open_profession2": {
+  "en": "I'll do the same job in the bunker.",
+  "uz": "Bunkerda ham shu ishni qilaman."
+ },
+ "open_profession3": {
+  "en": "I have a diploma. Don't look too closely.",
+  "uz": "Diplomim bor. Faqat yaqindan qaramanglar."
+ },
+ "open_profession4": {
+  "en": "I work fast, you'll see.",
+  "uz": "Ishga chaqqonman, ko'rasizlar."
+ },
+ "open_profession5": {
+  "en": "I've done this job for years.",
+  "uz": "Shu ishda ko'p yil ishlaganman."
+ },
+ "open_profession6": {
+  "en": "My hair went grey in this job.",
+  "uz": "Sochim shu ishda oqargan."
+ },
+ "open_trait0": {
+  "en": "That's my character. What can I do?",
+  "uz": "Fe'lim shunaqa, nima qilay."
+ },
+ "open_trait1": {
+  "en": "This could help in the bunker.",
+  "uz": "Bunkerda bu ham asqotadi."
+ },
+ "open_trait2": {
+  "en": "We'll live together, so now you know.",
+  "uz": "Birga yashaymiz, bilib qo'yinglar."
+ },
+ "open_trait3": {
+  "en": "I'm working on it. From tomorrow.",
+  "uz": "Ustida ishlayapman. Ertadan."
+ },
+ "reply_bad0": {
+  "en": "Read my card again.",
+  "uz": "Kartamni yana bir o'qing."
+ },
+ "reply_bad1": {
+  "en": "What about you? Look at yourself.",
+  "uz": "Siz-chi? O'zingizga qarang."
+ },
+ "reply_bad2": {
+  "en": "Don't judge me by one card.",
+  "uz": "Bitta kartaga qarab baho bermang."
+ },
+ "reply_bad3": {
+  "en": "I understand, but give me a chance.",
+  "uz": "Tushunaman, lekin imkon bering."
+ },
+ "reply_bad4": {
+  "en": "I'll remember this when we vote.",
+  "uz": "Ovoz berishda buni eslayman."
+ },
+ "reply_bad5": {
+  "en": "Thank you, how very kind.",
+  "uz": "Rahmat, juda iliq gap bo'ldi."
+ },
+ "reply_bad6": {
+  "en": "Being young isn't a crime.",
+  "uz": "Yoshligim ayb emas."
+ },
+ "reply_bad7": {
+  "en": "Is that how you talk to your elders?",
+  "uz": "Kattaga shunday gapiriladimi, bolam?"
+ },
+ "reply_closed0": {
+  "en": "I'll open it when it's my turn.",
+  "uz": "Navbatim kelsa, ochaman."
+ },
+ "reply_closed1": {
+  "en": "Everybody has closed cards.",
+  "uz": "Hammada yopiq karta bor."
+ },
+ "reply_good0": {
+  "en": "Thank you. I won't forget it.",
+  "uz": "Rahmat, unutmayman."
+ },
+ "reply_good1": {
+  "en": "Did you hear that? Exactly.",
+  "uz": "Eshitdinglarmi? To'g'ri gap."
+ },
+ "reply_good2": {
+  "en": "Thanks for trusting me.",
+  "uz": "Ishonchingiz uchun rahmat."
+ },
+ "reply_good3": {
+  "en": "Go on, I like compliments.",
+  "uz": "Yana maqtang, yoqyapti."
+ },
+ "reply_good4": {
+  "en": "Why are you praising me?",
+  "uz": "Nega maqtayapsiz?"
+ },
+ "reply_health0": {
+  "en": "Be patient, I'll open it.",
+  "uz": "Shoshmang, ochaman."
+ },
+ "reply_health1": {
+  "en": "Has everybody else shown theirs?",
+  "uz": "Hamma sog'lig'ini ochdimi?"
+ },
+ "reply_health2": {
+  "en": "My doctor says I'm fine. On the phone.",
+  "uz": "Shifokor hammasi joyida dedi. Telefonda."
+ },
+ "room_bad0": {
+  "en": "Now we have to think about that too.",
+  "uz": "Endi buni ham o'ylash kerak."
+ },
+ "room_bad1": {
+  "en": "Even the bunker is tired.",
+  "uz": "Bunker ham charchagan ekan."
+ },
+ "room_good0": {
+  "en": "Good, that will help.",
+  "uz": "Yaxshi, bu asqotadi."
+ },
+ "room_good1": {
+  "en": "That makes things easier.",
+  "uz": "Bu bilan osonroq bo'ladi."
+ },
+ "talk_closed0": {
+  "en": "So many closed cards, and so quiet.",
+  "uz": "Yopiq kartasi ko'p, o'zi jim."
+ },
+ "talk_closed1": {
+  "en": "I'd like to hear about those closed cards.",
+  "uz": "Yopiq kartalari haqida ham gapirsin."
+ },
+ "talk_closed2": {
+  "en": "If it's nothing bad, why so quiet?",
+  "uz": "Yomon bo'lmasa, nega indamayapti?"
+ },
+ "talk_contagious0": {
+  "en": "We'll all catch it.",
+  "uz": "Bu hammamizga yuqadi."
+ },
+ "talk_contagious1": {
+  "en": "Get well first, then we'll talk.",
+  "uz": "Avval tuzalsin, keyin gaplashamiz."
+ },
+ "talk_danger0": {
+  "en": "That card worries me.",
+  "uz": "Bu karta meni xavotirga solyapti."
+ },
+ "talk_danger1": {
+  "en": "It's dangerous to let that in.",
+  "uz": "Buni ichkariga kiritish xavfli."
+ },
+ "talk_danger2": {
+  "en": "I wouldn't take that risk.",
+  "uz": "Men bunga tavakkal qilmasdim."
+ },
+ "talk_danger3": {
+  "en": "Did you see that card? Why so quiet?",
+  "uz": "Kartasini ko'rdinglarmi? Nega hamma jim?"
+ },
+ "talk_danger5": {
+  "en": "Put my bed far away from this one.",
+  "uz": "Karavotimni undan uzoqroqqa qo'yinglar."
+ },
+ "talk_health0": {
+  "en": "Why is that health card still closed?",
+  "uz": "Nega sog'liq kartasi hali yopiq?"
+ },
+ "talk_health1": {
+  "en": "Let's find out about their health too.",
+  "uz": "Sog'lig'ini ham bilaylik."
+ },
+ "talk_health2": {
+  "en": "I'll say nothing before I see the health card.",
+  "uz": "Sog'lig'ini ko'rmay, bir narsa demayman."
+ },
+ "talk_health3": {
+  "en": "This one is hiding something. I can feel it.",
+  "uz": "Nimadir yashiryapti, sezyapman."
+ },
+ "talk_need0": {
+  "en": "We're still missing something important.",
+  "uz": "Muhim narsa yetishmayapti."
+ },
+ "talk_need1": {
+  "en": "We won't get far with this group.",
+  "uz": "Bu tarkib bilan uzoqqa bormaymiz."
+ },
+ "talk_need2": {
+  "en": "Don't forget the disaster.",
+  "uz": "Falokatni unutmanglar."
+ },
+ "talk_need3": {
+  "en": "We have one plan: hoping.",
+  "uz": "Bitta rejamiz bor: umid qilish."
+ },
+ "talk_self0": {
+  "en": "I'm ready to work.",
+  "uz": "Men ishlashga tayyorman."
+ },
+ "talk_self1": {
+  "en": "Look at my cards. You need me.",
+  "uz": "Kartalarimga qaranglar, kerakman."
+ },
+ "talk_self2": {
+  "en": "I don't start fights.",
+  "uz": "Men janjal qilmayman."
+ },
+ "talk_self3": {
+  "en": "Take me, you won't regret it.",
+  "uz": "Meni olsangiz, afsuslanmaysiz."
+ },
+ "talk_self4": {
+  "en": "I don't eat much. Sometimes.",
+  "uz": "Men kam yeyman. Ba'zan."
+ },
+ "talk_self5": {
+  "en": "Night shifts are easy for me.",
+  "uz": "Tungi navbatchilik menga oson."
+ },
+ "talk_self6": {
+  "en": "I can live without my phone. I think.",
+  "uz": "Telefonsiz ham yashayman. Menimcha."
+ },
+ "talk_self7": {
+  "en": "I've seen hard times. I'm not afraid.",
+  "uz": "Og'ir kunlarni ko'rganman, qo'rqmayman."
+ },
+ "talk_self8": {
+  "en": "I get up early. So will you.",
+  "uz": "Men erta turaman. Sizlar ham."
+ },
+ "talk_sick0": {
+  "en": "Can we treat that?",
+  "uz": "Buni davolay olamizmi?"
+ },
+ "talk_sick1": {
+  "en": "I'm sorry, but we're short of medicine.",
+  "uz": "Achinaman, lekin dori kam."
+ },
+ "talk_table0": {
+  "en": "Let's not rush. Let's think.",
+  "uz": "Shoshilmaylik, o'ylab ko'raylik."
+ },
+ "talk_table1": {
+  "en": "What does everybody think?",
+  "uz": "Kim nima deydi?"
+ },
+ "talk_table2": {
+  "en": "I haven't decided yet.",
+  "uz": "Men hali qaror qilmadim."
+ },
+ "talk_table3": {
+  "en": "The quiet ones should speak too.",
+  "uz": "Jim o'tirganlar ham gapirsin."
+ },
+ "talk_table4": {
+  "en": "Look at the cards, not the faces.",
+  "uz": "Yuzga emas, kartaga qaraylik."
+ },
+ "talk_table5": {
+  "en": "Who's making tea?",
+  "uz": "Choyni kim damlaydi?"
+ },
+ "talk_table6": {
+  "en": "Slow down, my dears.",
+  "uz": "Shoshmanglar, bolalarim."
+ },
+ "talk_table7": {
+  "en": "Let's talk without shouting.",
+  "uz": "Baqirmasdan gaplashaylik."
+ },
+ "talk_table8": {
+  "en": "Somebody isn't telling us everything.",
+  "uz": "Kimdir hammasini aytmayapti."
+ },
+ "talk_useful0": {
+  "en": "We need this person.",
+  "uz": "Bu odam bizga kerak."
+ },
+ "talk_useful1": {
+  "en": "I'd take this one for sure.",
+  "uz": "Men uni albatta olardim."
+ },
+ "talk_useful2": {
+  "en": "Without this one we'll struggle.",
+  "uz": "Uni chiqarsak, o'zimizga qiyin bo'ladi."
+ },
+ "talk_useful4": {
+  "en": "Don't vote for this one.",
+  "uz": "Unga ovoz bermanglar."
+ },
+ "talk_useful5": {
+  "en": "Very useful. Let's keep this one.",
+  "uz": "Foydasi katta, qoldiraylik."
+ },
+ "talk_useful6": {
+  "en": "The bed next to this one is mine.",
+  "uz": "Uning yonidagi karavot meniki."
+ },
+ "talk_useless0": {
+  "en": "What good is that job in a bunker?",
+  "uz": "Bu kasb bunkerda nimaga kerak?"
+ },
+ "talk_useless1": {
+  "en": "I don't see how this one helps us.",
+  "uz": "Undan hozircha foyda ko'rmayapman."
+ },
+ "talk_useless2": {
+  "en": "Whoever gets in has to work.",
+  "uz": "Kirgan odam ishlashi kerak."
+ },
+ "talk_useless3": {
+  "en": "Why take this one?",
+  "uz": "Nega aynan uni olamiz?"
+ },
+ "talk_useless4": {
+  "en": "It was a great job in normal times.",
+  "uz": "Tinch paytda zo'r kasb edi."
+ },
+ "thanks0": {
+  "en": "This one took my side, so I take theirs.",
+  "uz": "U yonimni oldi, men ham yonini olaman."
+ },
+ "thanks1": {
+  "en": "This one trusted me. I trust them too.",
+  "uz": "Menga ishondi, men ham ishonaman."
+ },
+ "thanks2": {
+  "en": "I don't forget a kindness. Keep this one.",
+  "uz": "Yaxshilikni unutmayman. U qolsin."
+ },
+ "tie0": {
+  "en": "It's a tie. Let's listen carefully.",
+  "uz": "Ovozlar teng. Diqqat bilan eshitaylik."
+ },
+ "tie1": {
+  "en": "So we still don't agree.",
+  "uz": "Demak, hali kelisholmadik."
+ },
+ "tie2": {
+  "en": "Vote again? My hand is tired.",
+  "uz": "Yana ovozmi? Qo'lim charchadi."
+ },
+ "vote0": {
+  "en": "I've voted. I'm sure.",
+  "uz": "Ovoz berdim. Qarorim qat'iy."
+ },
+ "vote1": {
+  "en": "It's hard, but somebody has to go.",
+  "uz": "Qiyin, lekin kimdir ketishi kerak."
+ },
+ "vote2": {
+  "en": "Nothing personal. There isn't enough room.",
+  "uz": "Xafa bo'lmanglar, joy kam."
+ },
+ "vote3": {
+  "en": "I looked at the cards and voted.",
+  "uz": "Kartalarga qarab ovoz berdim."
+ },
+ "vote4": {
+  "en": "I won't say who I voted for.",
+  "uz": "Kimga berganimni aytmayman."
+ },
+ "vote5": {
+  "en": "I hope I got it right.",
+  "uz": "Ishqilib, adashmagan bo'lay."
+ },
+ "vote7": {
+  "en": "I felt guilty. For three seconds.",
+  "uz": "Vijdonim qiynaldi. Uch soniyacha."
+ }
+}

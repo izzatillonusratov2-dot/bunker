@@ -530,9 +530,11 @@
     }
     if (msg.t === "voice" || msg.t === "rtc") { Voice.onMessage(msg); return; }
     if (msg.t === "chat") { Chat.onMessage(msg); return; }
-    if (msg.t === "say") { 
+    if (msg.t === "say") {
       const v = app.view; if (!v || !v.players) return;
       root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(v, msg.pid), () => { if (!app.in3d) render(); }, msg.about ? (msg.about === v.you ? t("sayYou") : t("sayAbout", { name: UI.nameOf(v, msg.about) })) : msg.to ? (msg.to === v.you ? t("sayToYou") : t("sayTo", { name: UI.nameOf(v, msg.to) })) : "");
+      const said = root.BUNKER_SAY.current();
+      if (msg.voice && said && said.pid === msg.pid && said.text) root.BUNKER_BOTVOICE.say(msg.id, msg.voice, I.lang);
       if (t3.state === "on" && root.BUNKER_SAY.current()) t3.api.speak(msg.pid, (msg.to || msg.about) === v.you ? "you" : msg.to || msg.about, root.BUNKER_SAY.current().text);
       return;
     }
@@ -660,6 +662,7 @@
     levels(levels, members) {
       const live = Object.keys(members).length > 0, self = app.view && app.view.you;
       if (t3.api) t3.api.live(live);
+      root.BUNKER_BOTVOICE.heard(levels, self);
       for (const id in levels) {
         if (t3.api) t3.api.voice(id, levels[id], id === self);
         if (h3.api && h3.api.voice) h3.api.voice(id, levels[id]);
@@ -921,7 +924,7 @@
     copyLink() { copy(inviteLink()); },
     setting(d) {
       const s = Object.assign({}, app.view.settings);
-      if (["actions", "events", "timers"].includes(d.k)) s[d.k] = d.v === "true"; else s[d.k] = Number(d.v);
+      if (["actions", "events", "timers", "botVoices"].includes(d.k)) s[d.k] = d.v === "true"; else s[d.k] = Number(d.v);
       send({ type: "settings", settings: s });
     },
     addBot() { send({ type: "addBot" }); },

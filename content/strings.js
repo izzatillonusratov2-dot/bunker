@@ -136,6 +136,7 @@ en: {
   discussTime: "Discussion time",
   actionsOn: "Special cards",
   eventsOn: "Events",
+  botVoicesOn: "Bot voices",
   seconds: "{n} s",
   kick: "Remove",
 
@@ -510,6 +511,7 @@ uz: {
   discussTime: "Muhokama vaqti",
   actionsOn: "Maxsus kartalar",
   eventsOn: "Kutilmagan hodisalar",
+  botVoicesOn: "Botlar ovozi",
   seconds: "{n} s",
   kick: "Chiqarish",
 

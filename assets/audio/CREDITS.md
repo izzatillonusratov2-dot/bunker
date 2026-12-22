@@ -9,6 +9,9 @@ Licences were read on each source page on 2026-12-21.
 | `room.ogg`, `room.mp3` | Room tone during the game | [Factory ambiance](https://opengameart.org/content/factory-ambiance) (OpenGameArt) | yd | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `door.ogg`, `door.mp3` | Blast door clang at the ending | [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) (OpenGameArt): `metal_slam_01` and `metal_close_01` | rubberduck | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
+`bots/<language>/<voice>/*.mp3`: the bots' lines from `content/botlines.js`, made on 2026-12-22 with ElevenLabs (model `eleven_v4`) on the owner's paid plan.
+Computer voices, no recordings of people we asked: Liam (`m-young`), George (`m-old`), Jessica (`w-young`), Matilda (`w-old`). 40 kbps mono, silence cut, about -17 LUFS.
+
 ## Processing
 
 Both files were edited from the originals:

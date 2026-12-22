@@ -287,6 +287,25 @@
     applyAmbient();
   }
 
+  /** One recorded sentence. wanted(): still right to play it once it is here? -> Promise of a function that ends it softly, or null. */
+  const clips = new Map();
+  function clip(url, wanted, over) {
+    if (!ready()) return Promise.resolve(null);
+    let got = clips.get(url);
+    if (!got) {
+      got = fetch(url).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); }).then((ab) => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)));
+      got.catch(() => clips.delete(url));
+      clips.set(url, got);
+      if (clips.size > 24) clips.delete(clips.keys().next().value);
+    }
+    return got.then((buf) => {
+      if (!ready() || !wanted()) return null;
+      const src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = buf; src.connect(g); g.connect(master); src.onended = over; src.start();
+      return () => { g.gain.setTargetAtTime(0, ctx.currentTime, .04); try { src.stop(ctx.currentTime + .25); } catch (e) { /* */ } };
+    }).catch(() => null);
+  }
+
   /** You stand outside: the room is heard through steel. */
   function muffle(on) { if (on === behind) return; behind = !!on; if (walls) walls.frequency.setTargetAtTime(on ? 300 : 18000, ctx.currentTime, .25); }
 
@@ -302,7 +321,7 @@
   }
 
   root.BUNKER_SOUND = {
-    tick, flip, card, event, vote, radio, stamp, alarm, clang, open, beep, ambient, wait, muffle, duck, setMuted,
+    tick, flip, card, event, vote, radio, stamp, alarm, clang, open, beep, ambient, wait, muffle, duck, clip, setMuted,
     // kept for older callers: the hum is now the "room" loop
     startHum() { ambient("room"); }, stopHum() { ambient("lobby"); },
     get muted() { return muted; },

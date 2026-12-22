@@ -34,7 +34,7 @@
       local: !!opts.local,
       hostId: null,
       players: [], // {id, name, token, online, bot, lastSeen, offAt, hushed}; hushed: the host muted them, voice and chat
-      settings: { timers: false, turnTime: 60, discussTime: 120, actions: true, events: true },
+      settings: { timers: false, turnTime: 60, discussTime: 120, actions: true, events: true, botVoices: true },
       game: null,
       rngState: null,
       conns: new Map(), // connId -> playerId
@@ -204,7 +204,7 @@
       const B = root.BUNKER_BOTS, msg = { t: "say", pid: l.pid, id: l.id }, voice = B && B.voice ? B.voice(H.game, l.pid) : null;
       if (l.about) msg.about = l.about;
       if (l.to) msg.to = l.to;
-      if (voice) msg.voice = voice;        // which recording fits; nothing while neither job nor age is open
+      if (voice && H.settings.botVoices !== false) msg.voice = voice;        // which recording fits; nothing while neither job nor age is open
       if (B && B.heard) B.heard(l, H.game);
       H.players.filter((p) => !p.bot).forEach((p) => post(p.id, msg));
     }
@@ -245,6 +245,7 @@
           if ([60, 90, 120, 180, 240].includes(s.discussTime)) H.settings.discussTime = s.discussTime;
           if (typeof s.actions === "boolean") H.settings.actions = s.actions;
           if (typeof s.events === "boolean") H.settings.events = s.events;
+          if (typeof s.botVoices === "boolean") H.settings.botVoices = s.botVoices;
           if (typeof s.timers === "boolean") H.settings.timers = s.timers;
           broadcast();
           return;
