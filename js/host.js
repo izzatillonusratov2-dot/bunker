@@ -88,7 +88,7 @@
     function meta(pid) {
       return {
         code: H.code, hostId: H.hostId, you: pid, local: H.local, min: minPlayers, max: MAX_PLAYERS,
-        roster: H.players.map((p) => ({ id: p.id, name: p.name, online: !!p.online, bot: !!p.bot, isHost: p.id === H.hostId, hushed: !!p.hushed })),
+        roster: H.players.map((p) => ({ id: p.id, name: p.name, online: !!p.online, bot: !!p.bot, isHost: p.id === H.hostId, hushed: !!p.hushed, kicked: !!p.kicked })),
         settings: H.settings
       };
     }
@@ -223,7 +223,7 @@
         case "kick": {
           if (!isHost || intent.target === H.hostId) return;
           const t = P(intent.target);
-          if (!t) return;
+          if (!t || t.kicked || (H.game && H.game.phase === "end")) return; // at the ending everybody goes home by themselves
           toast(t.id, "errKicked");
           voiceOut(t.id);
           H.conns.forEach((owner, connId) => { if (owner === t.id) { H.net.send(connId, { t: "kicked" }); H.net.drop(connId); H.conns.delete(connId); } });
@@ -233,6 +233,7 @@
           } else {
             t.kicked = true; t.online = false; t.token = null;
             applyGame({ type: "kick", pid: t.id });
+            broadcast();                                                      // somebody who was out already changes nothing in the game
           }
           return;
         }

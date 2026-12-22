@@ -549,7 +549,8 @@
     if (!v.players || v.phase === "end") root.BUNKER_SAY.clear(true); // what people write stays
     if (!v.players || QUIET.includes(v.phase)) root.BUNKER_OPENED.clear();
     else root.BUNKER_OPENED.mine(v.phase === "reveal" && !!v.turn && v.turn.pid === v.you);
-    if (v.phase === "lobby") { if (!v.roster.some((p) => p.id === ui.mark)) ui.mark = null; return; }
+    if (ui.sure && app.in3d && ui.see !== ui.sure) ui.sure = null;
+    if (v.phase === "lobby") { ui.sure = null; if (!v.roster.some((p) => p.id === ui.mark)) ui.mark = null; return; }
     if (prev && prev.phase === "lobby") { ui.menu = ui.set = false; ui.mark = null; }
     if (v.phase === "end" && prev && prev.phase === "end") return;
     if (!v.players || v.phase === "end") { ui.tab = ui.lift = ui.turned = ui.play = ui.mark = ui.see = ui.look = ui.found = null; ui.menu = false; return; }
@@ -919,7 +920,16 @@
       send({ type: "settings", settings: s });
     },
     addBot() { send({ type: "addBot" }); },
-    kick(d) { app.ui.mark = null; send({ type: "kick", target: d.id }); },
+    kick(d) {
+      const p = app.view.players && app.view.players.find((x) => x.id === d.id);
+      app.ui.mark = app.ui.sure = null;
+      if (p) app.ui.see = null;                                                            // back to the table: there they walk out
+      send({ type: "kick", target: d.id });
+      if (p && p.out) toast(t("logKicked", { name: UI.nameOf(app.view, d.id) })); // out already: the game itself has nothing to tell
+      render();
+    },
+    sure(d) { app.ui.sure = d.id; render(); focusOn("[data-act='unsure']"); },
+    unsure() { app.ui.sure = null; render(); focusOn("[data-act='sure']"); },
     start() { send({ type: "start" }); },
     briefingDone() { send({ type: "briefingDone" }); },
     skipType() { if (h3.opening && h3.api) h3.api.skip(); finishBriefing(); },
@@ -944,7 +954,7 @@
     tab(d) { const ui = app.ui; ui.menu = false; ui.tab = d.v; ui.see = ui.look = ui.lift = ui.turned = ui.found = null; Snd[d.v === "news" ? "radio" : "flip"](); render(); focusOn(ui.tab === "table" ? ".over .sc[data-act], .col-name[data-act]" : ".menu-btn"); },
     shut() { const ui = app.ui; ui.tab = ui.see = ui.look = null; render(); focusOn(".menu-btn"); },
     cat(d) { app.ui.cat = d.cat; Snd.flip(); render(); },
-    see(d) { const ui = app.ui; ui.menu = false; ui.see = d.id; ui.tab = ui.look = ui.lift = ui.turned = null; Snd.flip(); render(); focusOn(".theirs .sc[data-act]"); },
+    see(d) { const ui = app.ui; ui.menu = false; ui.sure = null; ui.see = d.id; ui.tab = ui.look = ui.lift = ui.turned = null; Snd.flip(); render(); focusOn(".theirs .sc[data-act]"); },
     look(d) { const ui = app.ui; ui.look = { id: d.id, cat: d.cat }; Snd.flip(); render(); focusOn(".tool, .look-shut"); },
     shutLook() { const k = app.ui.look; app.ui.look = null; render(); if (k) focusOn(`.sc[data-id="${k.id}"][data-cat="${k.cat}"]`); },
     /** Left and right: the next card up close, the next person, or the next category on the cloth. */
@@ -954,7 +964,7 @@
         const at = v.players.findIndex((p) => p.id === v.you), all = [...v.players.slice(at), ...v.players.slice(0, at)].filter((p) => (L.cardsOf(v, p).find((x) => x.key === ui.look.cat) || {}).shown);
         ACT.look({ id: next(all.map((p) => p.id), ui.look.id), cat: ui.look.cat });
       } else if (ui.look) ACT.look({ id: ui.look.id, cat: next(L.cardsOf(v, v.players.find((p) => p.id === ui.look.id)).filter((x) => x.shown).map((x) => x.key), ui.look.cat) });
-      else if (ui.see) { ui.see = next(L.others(v).map((p) => p.id), ui.see); Snd.flip(); render(); }
+      else if (ui.see) { ui.sure = null; ui.see = next(L.others(v).map((p) => p.id), ui.see); Snd.flip(); render(); }
       else if (ui.tab === "table" && !app.wide) ACT.cat({ cat: next(root.BUNKER_ENGINE.CATS, ui.cat) });
     },
     drawer() { app.ui.drawer = !app.ui.drawer; render(); },
@@ -1114,7 +1124,7 @@
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && root.BUNKER_HOW.open) { root.BUNKER_HOW.close(true); return; }
     if (ev.key === "Escape" && app.door && (app.ui.menu || app.ui.set || app.ui.mark)) { const back = app.ui.menu ? ".menu-btn" : app.ui.set ? "[data-act='doorSet']" : "[data-guest='" + app.ui.mark + "']"; app.ui.menu = app.ui.set = false; app.ui.mark = null; render(); focusOn(back); }
-    if (ev.key === "Escape" && app.in3d) { if (app.scene) cutScene(); else if (app.ui.look) ACT.shutLook(); else if (app.ui.lift) ACT.drop({}); else if (app.ui.play) ACT.stopPlay({}); else if (app.ui.mark) ACT.unmark({}); else if (app.ui.tab || app.ui.see || app.ui.menu || (app.fin && app.fin.step && app.fin.step !== "table")) ACT.menu({}); }
+    if (ev.key === "Escape" && app.in3d) { if (app.scene) cutScene(); else if (app.ui.look) ACT.shutLook(); else if (app.ui.sure) ACT.unsure(); else if (app.ui.lift) ACT.drop({}); else if (app.ui.play) ACT.stopPlay({}); else if (app.ui.mark) ACT.unmark({}); else if (app.ui.tab || app.ui.see || app.ui.menu || (app.fin && app.fin.step && app.fin.step !== "table")) ACT.menu({}); }
   });
   // arrow keys look round the table, unless they are needed where the focus is
   const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };

@@ -61,7 +61,17 @@
   }
 
   /** The host may mute every real person who is still in the room. */
-  const mayHush = (v, id) => { const host = (v.meta || v).hostId, r = ((v.meta && v.meta.roster) || v.roster).find((x) => x.id === id), p = v.players && byId(v, id); return v.you === host && !!r && id !== host && !r.bot && !(p && p.outHow === "kicked"); };
+  const mayHush = (v, id) => { const host = (v.meta || v).hostId, r = ((v.meta && v.meta.roster) || v.roster).find((x) => x.id === id); return v.you === host && !!r && id !== host && !r.bot && !r.kicked; };
+  /** Putting somebody out of the room for good, during a game. A bot that is out already bothers nobody. */
+  const mayKick = (v, id) => { const r = v.meta.roster.find((x) => x.id === id), p = byId(v, id); return v.you === v.meta.hostId && !!r && id !== v.meta.hostId && !r.kicked && v.phase !== "end" && !(r.bot && p.out); };
+  /** What only the host can do with a person: mute, remove. Removing asks once more, in the same place. */
+  function hostDo(app, id, pl, small, red) {
+    const v = app.view, r = v.meta.roster.find((x) => x.id === id) || {}, kick = mayKick(v, id), hush = mayHush(v, id), sure = kick && app.ui.sure === id;
+    if (!kick && !hush) return "";
+    const b = (act, label, cls, on) => `<button type="button" class="${pl} ${small} ${cls}" data-act="${act}" data-id="${esc(id)}"${on === undefined ? "" : ` data-on="${on}"`}>${esc(label)}</button>`;
+    return `<div class="host-do" role="group" aria-label="${esc(nameOf(v, id))}">${sure ? `<p role="alert">${esc(t("removeSure", { name: nameOf(v, id) }))}</p>${b("unsure", t("keepPlayer"), "")}${b("kick", t("kick"), red)}`
+      : `${hush ? b("hush", t(r.hushed ? "unhush" : "hush"), "hush-btn", !r.hushed) : ""}${kick ? b("sure", t("kick"), "") : ""}`}</div>`;
+  }
 
   /* ---------- a person ---------- */
   const others = (v) => { const at = Math.max(0, v.players.findIndex((p) => p.id === v.you)); return [...v.players.slice(at + 1), ...v.players.slice(0, at)]; };
@@ -78,7 +88,7 @@
     return `<section class="theirs" data-k="see-${esc(p.id)}" data-swipe role="dialog" aria-label="${esc(t("dossierOf", { name: n }))}">
       <div class="theirs-head">${go(-1, "prevPerson")}<h2><span>${esc(n)}</span>${p.out ? `<b class="outs">${esc(t("stampRejected"))}</b>` : notes.length ? `<small>${esc(notes.join(", "))}</small>` : ""}${r.hushed ? `<small class="is-hushed">${esc(t("hushedBadge"))}</small>` : ""}</h2>${go(1, "nextPerson")}</div>
       <div class="theirs-cards" style="--cols:${list.length > 8 ? Math.ceil(list.length / 2) : 4};--n:${list.length}">${list.map((x, i) => small(v, { x, i, id: p.id })).join("")}</div>
-      ${mayHush(v, p.id) ? `<button type="button" class="pl pl-s hush-btn" data-act="hush" data-id="${esc(p.id)}" data-on="${!r.hushed}">${esc(t(r.hushed ? "unhush" : "hush"))}</button>` : ""}
+      ${hostDo(app, p.id, "pl", "pl-s", "pl-stop")}
     </section>`;
   }
 
@@ -242,5 +252,5 @@
   }
 
   const needIcon = (need) => svg(D[BY[need]] || D.box);
-  root.BUNKER_LOOK = { mayHush, needIcon, roomIcon, roomText, small, teleHead, picture, newsPicture, person, close, cloth, telegram, eventWords, eventCard, plan, found, log, seals, stampWords, cardsOf, others, tallyOf, names };
+  root.BUNKER_LOOK = { mayHush, hostDo, needIcon, roomIcon, roomText, small, teleHead, picture, newsPicture, person, close, cloth, telegram, eventWords, eventCard, plan, found, log, seals, stampWords, cardsOf, others, tallyOf, names };
 })(window);

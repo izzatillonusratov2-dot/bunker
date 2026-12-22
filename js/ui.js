@@ -227,7 +227,7 @@
       ${expanded && extras.length ? `<p class="prow-extra"><span class="prow-last-cat">${esc(t("alsoCarrying"))}:</span> ${extras.map((x) => esc(I.card("baggage", x.id))).join(", ")}</p>` : ""}
       ${expanded && act ? `<p class="prow-extra"><span class="prow-last-cat">${esc(t("cat_action"))}:</span> ${esc(I.action(act.id).name)}${act.used ? " (" + esc(t("cardUsed")) + ")" : ""}</p>` : ""}
       ${peeks.map((x) => `<p class="prow-peek"><span class="prow-last-cat">${esc(t("peekTitle"))}:</span> ${esc(t("cat_" + x.cat))}, ${esc(I.value(x.cat, x.card, { capacity: v.capacity }))}</p>`).join("")}
-      ${expanded && root.BUNKER_LOOK.mayHush(v, p.id) ? `<p class="prow-hush"><button type="button" class="btn btn-small" data-act="hush" data-id="${esc(p.id)}" data-on="${!rosterOf(v, p.id).hushed}">${esc(t(rosterOf(v, p.id).hushed ? "unhush" : "hush"))}</button></p>` : ""}
+      ${expanded ? root.BUNKER_LOOK.hostDo(app, p.id, "btn", "btn-small", "btn-stamp") : ""}
       ${canVote ? `<div class="prow-vote"><button type="button" class="btn ${myVote ? "btn-stamp" : "btn-ink"}" data-act="vote" data-id="${esc(p.id)}" aria-pressed="${myVote}">${esc(myVote ? t("yourVoteFor", { name: p.name }) : t("castVote"))}</button></div>` : ""}
       ${p.out ? stamp(t("stampRejected"), "stamp-row" + (app.anim.has("x:" + p.id) ? " stamp-in" : "")) : ""}
     </article>`;

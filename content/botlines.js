@@ -1,6 +1,7 @@
 /*
  * BUNKER — what the bots say (js/bots.js picks, js/say.js shows).
- * Uzbek first, as a quick-tongued 20-year-old in Tashkent would say it; the English line is its own joke, not a translation.
+ * What somebody really says at such a table: they argue, promise, doubt. About one line in five is funny (owner, 22 Dec 2026: not every line).
+ * Uzbek first, the way people in Tashkent speak. The ids are also the names of the recordings: a changed line needs a new one.
  * Lines name nobody and never say what is on a card or who got a vote. Same limits as the cards:
  * nothing about religion, nationality, disability, politics or real people. tests/bots.test.js counts and checks them.
  * m: the moment. open_<category>, accused, defense, vote, event.
@@ -12,93 +13,93 @@
   const L = (m, list) => list.map((x, i) => ({ id: m + i, m, uz: x[0], en: x[1] }));
   return [].concat(
     L("open_profession", [
-      ["Diplomim bor. Faqat yaqindan qaramanglar", "I have a diploma. Please don't look closely"],
-      ["Onam bu kasbni hammaga maqtab yuradi, siz ham boshlang", "Mum has been bragging about this job for years. Your turn"],
-      ["Stajim bor: uch kun va bitta tushlik", "Work experience: three days and one lunch break"],
-      ["Mana kasbim. Oylikni so'ramanglar", "That's my job. Salary questions are closed"],
-      ["Rezyumega \"stressga chidamli\" deb ham yozganman", "My CV also says \"team player\". It lies a little"]
+      ["Mana mening kasbim. O'ylab ko'ringlar, kerak bo'laman.", "This is my job. Think about it, you'll need me."],
+      ["Ishimni yaxshi bilaman, bunkerda ham ishlayman.", "I know my job, and I'll work in the bunker too."],
+      ["Kasbim shu. Bu yerda qanday foyda berishini aytaman.", "That's my job. Let me tell you how it can help."],
+      ["Hamma bir ish qilishi kerak. Men shuni qila olaman.", "Everybody needs a job here. This one is mine."],
+      ["Diplomim bor. Faqat yaqindan qaramanglar.", "I have a diploma. Please don't look closely."]
     ]),
     L("open_biology", [
-      ["Yoshimni ko'rdinglar, endi \"qachon to'y?\" demanglar", "Now you know my age. No wedding questions"],
-      ["Pasportda shunaqa. Tizzamda boshqacha", "My passport says one thing, my knees say another"],
-      ["Yoshga emas, energiyaga qarang. Hozir bir uxlab olay", "Judge my energy, not my age. Right after my nap"],
-      ["Bu ma'lumotni qo'shnilar allaqachon biladi", "The neighbours already had all of this"]
+      ["Yoshim shu. Hali kuchim yetadi.", "That's my age. I still have plenty of energy."],
+      ["Yosh muhim emas, kim nima qila olishi muhim.", "Age doesn't matter. What you can do does."],
+      ["Mana, yashiradigan narsam yo'q.", "There you go, I have nothing to hide."],
+      ["Yoshimni ko'rdinglar, endi \"qachon to'y?\" demanglar.", "Now you know my age. No wedding questions, please."]
     ]),
     L("open_health", [
-      ["Tibbiy kartam qalin, o'qishga bir kecha ketadi", "My medical file has a sequel"],
-      ["Xolam bunga bitta giyoh buyurgan, ichyapman", "An aunt prescribed a herbal tea. We're all watching"],
-      ["Spravka bor. Spravkani tog'am bergan", "I have a doctor's note. The doctor is my cousin"],
-      ["Sog'liq masalasida yolg'on gapirmayman. Bugun", "I'm completely honest about my health. Today"]
+      ["Sog'lig'im shunaqa. Yashirmadim, ochiq aytdim.", "That's my health. I'm telling you openly."],
+      ["Buni hisobga olinglar, lekin shunga qarab chiqarmanglar.", "Keep it in mind, but don't throw me out for it."],
+      ["Endi sizlar ham sog'lig'ingizni ko'rsatinglar.", "Now show us your health cards too."],
+      ["Sog'liq masalasida yolg'on gapirmayman. Bugun.", "I'm completely honest about my health. Today."]
     ]),
     L("open_hobby", [
-      ["Bu hobbi emas, hayot tarzi. Onam \"bekorchilik\" deydi", "It's a lifestyle. Mum calls it \"doing nothing\""],
-      ["Men bor joyda zerikmaysiz, ogohlantirdim", "Nobody gets bored around me. You've been warned"],
-      ["Bunga shuncha pul ketganki, endi foydasi tegishi shart", "I've spent too much on this for it to be useless"],
-      ["YouTube'dan o'rganganman, demak professionalman", "Learned it from videos, so basically a professional"]
+      ["Bo'sh vaqtimda shu bilan shug'ullanaman.", "This is what I do in my free time."],
+      ["Bu shunchaki xobbi emas, foydasi ham tegadi.", "It's more than a hobby. It can be useful."],
+      ["Bunkerda vaqt ko'p, sizlarga ham o'rgataman.", "We'll have lots of time. I can teach you."],
+      ["Internetdan o'rganganman, demak professionalman.", "I learned it from videos, so I'm a professional."]
     ]),
     L("open_phobia", [
-      ["Kulmanglar, jiddiy gap. Mayli, ozgina kulinglar", "Don't laugh. Fine, one small laugh"],
-      ["Endi zaif joyimni bildingiz. Foydalanmang, iltimos", "Now you know my weak spot. Please don't use it"],
-      ["Qo'rqaman, lekin chiroyli qo'rqaman", "I'm scared, but I do it with style"],
-      ["Buni maktabdan beri yashirib kelgandim", "I've been hiding this since primary school"]
+      ["Buni aytish oson emas, lekin bilib qo'yinglar.", "It's not easy to say, but you should know."],
+      ["Bu bunkerda hech kimga xalaqit bermaydi.", "This won't bother anybody in the bunker."],
+      ["Endi hamma biladi. Faqat kulmanglar.", "Now everybody knows. Just don't laugh."],
+      ["Buni maktabdan beri yashirib kelgandim.", "I've been hiding this since school."]
     ]),
     L("open_baggage", [
-      ["Chorsudan bir soat savdolashib olganman, sotilmaydi", "An hour of haggling got me this. Not for sale"],
-      ["\"Kerakli narsa oling\" deyishdi. Mana, keraklisi", "They said pack light. I packed important"],
-      ["Tegmanglar, hali bo'lib to'lashi tugamagan", "Hands off, I'm still paying for it monthly"],
-      ["Bu sumkani hatto buvim ham titkilolmagan", "Not even my nosiest aunt has searched this bag"]
+      ["Shu narsani o'zim bilan olib keldim.", "This is what I brought with me."],
+      ["Meni olsangiz, bu ham bunkerga kiradi.", "If you take me, this comes along too."],
+      ["Bunkerda bu narsa albatta kerak bo'ladi.", "We're going to need this in the bunker."],
+      ["Bozorda bir soat savdolashib olganman, sotilmaydi.", "An hour of haggling got me this. It's not for sale."]
     ]),
     L("open_fact", [
-      ["Bu sirni faqat butun mahalla bilardi", "Only the whole street knew this"],
-      ["Telegram guruhga yozmanglar, iltimos", "Please don't put this in the group chat"],
-      ["Ha, shunaqa bo'lgan. Uzun gap, osh ustida aytaman", "Yes, it happened. Long story, needs snacks"],
-      ["O'zim ham hozir birinchi marta eshitgandek bo'ldim", "I'm as surprised as you are"]
+      ["Buni hech kimga aytmagan edim.", "I've never told anybody this."],
+      ["Sirim shu. Endi o'zingiz xulosa qiling.", "That's my secret. Make up your own minds."],
+      ["Rosti shu. Endi yashirishdan foyda yo'q.", "It's true. There's no point in hiding it now."],
+      ["Bu sirni faqat butun mahalla bilardi.", "Only the whole street knew this."]
     ]),
     L("open_trait", [
-      ["Xarakterim shunaqa, almashtirib beradigan do'kon yo'q", "That's my personality. No returns"],
-      ["O'rtoqlarim ko'nikkan, siz ham ko'nikasiz", "My friends got used to it. You have years to learn"],
-      ["Kamchilik emas, uslub deb qabul qilinglar", "Think of it as a feature, not a bug"],
-      ["Ustida ishlayapman. Ertadan boshlab", "I'm working on it. Starting tomorrow"]
+      ["Xarakterim shunaqa, boricha qabul qilinglar.", "That's my character. Take me as I am."],
+      ["Buni yomon deb o'ylamanglar, bunkerda asqotadi.", "Don't think of it as bad. It could help in there."],
+      ["Yillab birga yashaymiz, oldindan bilib qo'yinglar.", "We may live together for years, so now you know."],
+      ["Ustida ishlayapman. Ertadan boshlab.", "I'm working on it. Starting tomorrow."]
     ]),
     L("accused", [
-      ["E, menda nima alamingiz bor? Kecha salom bergandim-ku", "What did I do to you? I even said hello"],
-      ["Muhrni boshqaga bosing, men toza odamman", "Go stamp someone else, I've just been ironed"],
-      ["Bu tuhmat! Guvohlarim choyxonada o'tiribdi", "Slander. My witnesses are at the teahouse"],
-      ["Yaxshi, yodimda qoldi. Alamga xotiram zo'r", "Noted. I forget birthdays, but never this"],
-      ["Aka, sekinroq, hali sumkamni ham ochmadim", "Easy, I haven't even unpacked yet"],
-      ["Men yomon emasman, chiroq yomon tushyapti", "I'm not the problem, it's the lighting"],
-      ["Ko'nglim qoldi. Somsa bilan tuzaladi", "That hurt. A snack may save our friendship"],
-      ["Kim gapiryapti o'zi? Avval o'zingizga qarang", "Big words from someone who also needs a bed"]
+      ["Nega hamma menga qarayapti? Men hech narsa qilganim yo'q!", "Why is everybody looking at me? I didn't do anything!"],
+      ["Bu noto'g'ri. Avval gapimni eshitinglar.", "That's not fair. Hear me out first."],
+      ["Meni ayblashdan oldin o'z kartangizni oching.", "Before you blame me, open your own cards."],
+      ["Xo'p, lekin bu yerda mendan xavfliroq odam bor.", "Fine, but somebody here is more dangerous than me."],
+      ["Isbotingiz bormi? Shunchaki gapiryapsiz.", "Do you have any proof? You're just talking."],
+      ["Yaxshi, buni eslab qolaman.", "All right. I'll remember that."],
+      ["Men bunkerga foyda keltiraman, buni unutmanglar.", "I can be useful in there, don't forget that."],
+      ["Men yomon emasman, chiroq yomon tushyapti.", "I'm not the problem, it's the lighting."]
     ]),
     L("defense", [
-      ["Meni chiqarsangiz, oshga kim qarab turadi?", "Throw me out and who watches the rice?"],
-      ["Bitta imkon bering, ertadan boshqa odam bo'laman", "One more chance. The new me starts tomorrow"],
-      ["Tashqari sovuq, kurtkam esa uyda qolgan", "It's cold out there and I brought no jacket"],
-      ["Idishni o'zim yuvaman. Ha, shuni aytdim", "I'll do the dishes. Yes, you all heard me"],
-      ["Men ketsam, g'iybatni kim yuritadi?", "If I go, who keeps the gossip running?"],
-      ["Onamga nima deyman: bunkerga ham o'tolmadimmi?", "What do I tell Mum? I failed the bunker too?"],
-      ["Karovat shartmas, ko'rpacha ham bo'ladi, qoldiring", "Forget the bed, I'll take the floor. Keep me"],
-      ["Eng zo'r kartam hali ochilmagan. Balki", "You haven't seen my best card. Possibly"]
+      ["Meni qoldiringlar, foydam tegadi, so'z beraman.", "Keep me. I'll be useful, I promise."],
+      ["Shoshmanglar. Men ketsam, kim ishlaydi?", "Wait. If I go, who will do the work?"],
+      ["Kartalarimni boshqalar bilan solishtirib ko'ringlar.", "Compare my cards with everybody else's."],
+      ["Yana bir raund beringlar, hammasini ko'rsataman.", "Give me one more round and I'll show you everything."],
+      ["Men hech kimga yomonlik qilganim yo'q.", "I haven't done anything bad to anybody."],
+      ["Adashyapsizlar. Keyin pushaymon bo'lasizlar.", "You're making a mistake, and you'll regret it."],
+      ["Idishni o'zim yuvaman. Ha, shuni aytdim.", "I'll do the dishes. Yes, you all heard me."],
+      ["Onamga nima deyman: bunkerga ham o'tolmadimmi?", "What do I tell Mum? That I failed the bunker too?"]
     ]),
     L("vote", [
-      ["Shaxsiy hech narsa yo'q, hammasi karovat uchun", "Nothing personal. It's about the bed"],
-      ["Ovoz berdim. Endi ko'zimga qaramanglar", "I voted. Nobody make eye contact"],
-      ["Vijdonim qiynaldi. Uch soniyacha", "That was hard. For about three seconds"],
-      ["Uzoq o'yladim, keyin yuragim aytganini qildim", "I thought long and hard, then went with my gut"],
-      ["Kimligini aytmayman, to'yimga kelmay qo'yadi", "Not saying who. I still want them at my party"],
-      ["Mantiq bilan ovoz berdim, kamdan-kam bo'ladi", "I voted with logic. Frame this moment"],
-      ["Tanga tashlamadim. Rostdan. Deyarli", "I did not flip a coin. Mostly"],
-      ["Buni keyin osh ustida urishib olamiz", "We can fight about this over dinner"],
-      ["Ovozim maxfiy, yuzim esa sotib qo'yyapti", "My vote is secret. My face is not"],
-      ["Karovatlarni sanadim. Kimgadir yetmadi", "I counted the beds. Somebody didn't fit"]
+      ["Ovozimni berdim. Qarorim aniq.", "I've voted. My mind is made up."],
+      ["Qiyin bo'ldi, lekin kimdir ketishi kerak.", "That was hard, but somebody has to go."],
+      ["Shaxsiy hech narsa yo'q, joy kam.", "It's nothing personal. There aren't enough beds."],
+      ["Eng kam foydasi tegadigan odamni tanladim.", "I picked the person who helps us least."],
+      ["Kartalarga qarab ovoz berdim.", "I looked at the cards, and then I voted."],
+      ["Kimga ovoz berganimni aytmayman.", "I'm not saying who I voted for."],
+      ["Shoshmay o'yladim, keyin ovoz berdim.", "I took my time with this one."],
+      ["Umid qilamanki, adashmadim.", "I hope I got that right."],
+      ["Ovoz berdim. Endi ko'zimga qaramanglar.", "I voted. Nobody make eye contact."],
+      ["Vijdonim qiynaldi. Uch soniyacha.", "My conscience hurt. For about three seconds."]
     ]),
     L("event", [
-      ["Boshlandi... Tinchgina o'tiruvdik-a", "And we were having such a quiet evening"],
-      ["Bizning mahallada har kuni shunaqa", "This is just a normal day on my street"],
-      ["Men aralashmadim, shu yerda o'tirgandim", "Wasn't me. I've been sitting right here"],
-      ["Kim javobgar? Faqat men emas, iltimos", "Who's in charge of this? Please say not me"],
-      ["Choy qo'yinglar, bu gap uzoqqa cho'ziladi", "Put the kettle on, this will take a while"],
-      ["Rejam bor edi, lekin boshqa kunga", "I had a plan for this. For a different day"]
+      ["Buni kutmagandim.", "I didn't see that coming."],
+      ["Endi nima qilamiz?", "What do we do now?"],
+      ["Tinchlaninglar, bir yo'lini topamiz.", "Stay calm, we'll find a way."],
+      ["Bu hammasini o'zgartiradi.", "This changes everything."],
+      ["Yaxshi, davom etamiz.", "All right, let's go on."],
+      ["Men aralashmadim, shu yerda o'tirgandim.", "It wasn't me. I've been sitting right here."]
     ])
   );
 });

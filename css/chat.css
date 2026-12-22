@@ -43,14 +43,16 @@ body.has-chat .toasts { bottom: auto !important; top: calc(var(--chat-low, 40vh)
 .hush-mark svg { width: 16px; height: 16px; }
 .chalk-name .hush-mark { position: static; display: inline-grid; margin: 0 0 0 5px; vertical-align: top; }
 .is-hushed svg { color: #ff8a90; }
-.hush-btn { display: flex; margin: 14px auto 0; }
+.host-do { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.host-do p { flex-basis: 100%; margin: 0; font: 600 16px/1.25 var(--f); color: #fff; text-align: center; text-wrap: balance; }
+.host-do .pl { min-height: 46px; padding-inline: 14px; white-space: normal; line-height: 1.1; }
+.prow .host-do { justify-content: flex-start; margin-top: 8px; } .prow .host-do p { color: inherit; text-align: left; }
 .theirs-head small.is-hushed { flex-basis: 100%; text-align: center; color: #ff8a90; }
-.prow-hush { margin-top: 8px; }
 .said-line b { color: #ffb0b4; }
 @media (min-width: 1024px) {
-  .hush-btn { grid-column: 1; grid-row: 2; margin: 0; padding-inline: 10px !important; }
-  .theirs:has(.hush-btn) .theirs-cards { grid-row: 1 / span 2; grid-column: 2; }
-  .theirs:has(.hush-btn) { row-gap: 10px; }
+  .theirs .host-do { grid-column: 1; grid-row: 2; margin: 0; gap: 6px; } .theirs .host-do .pl { flex: 1 1 100%; padding-inline: 10px; }
+  .theirs:has(.host-do) .theirs-cards { grid-row: 1 / span 2; grid-column: 2; }
+  .theirs:has(.host-do) { row-gap: 10px; }
   .theirs-head small.is-hushed { text-align: left; }
 }
 
