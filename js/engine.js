@@ -1200,8 +1200,7 @@
   /* ---------- views ---------- */
   function viewFor(state, viewerId) {
     const v = clone(state);
-    const me = v.players.find((p) => p.id === viewerId);
-    const all = v.phase === "end" || !!(me && me.out);
+    const all = v.phase === "end"; // whoever is out still talks to the others, so they see no more than those inside
     delete v.dealt;
     v.peeks = v.peeks.filter((x) => x.by === viewerId);
     v.players.forEach((p) => {

@@ -58,7 +58,7 @@
     const ui = app.ui, m = root.BUNKER_SOUND.muted, open = ui.menu;
     const row = (act, ic, label, more) => `<button type="button" class="menu-row" data-act="${act}" ${more || ""}>${ic}<span>${esc(label)}</span></button>`;
     return `<header class="topbar g3-top door-top">${langs()}
-      ${v && app.screen === "room" ? root.BUNKER_VOICE.buttons(false) : ""}
+      ${v && app.screen === "room" ? root.BUNKER_VOICE.buttons(false) + root.BUNKER_CHAT.button() : ""}
       <button type="button" class="pl pl-s pl-i menu-btn" data-act="menu" aria-expanded="${!!open}" aria-controls="menu" aria-label="${esc(t(open ? "close" : "menu"))}">${open ? ICON.close : ICON.menu}</button>
       ${open ? `<div class="menu plate" id="menu">
         ${row("how", ICON.rules, t("howToPlay"))}
@@ -92,20 +92,20 @@
     const host = v.you === v.hostId, mark = app.ui.mark, few = v.roster.length <= 4;
     return `<ol class="roster-list guests ${v.roster.length > 8 ? "is-many" : few ? "is-few" : ""}" data-k="guests" aria-label="${esc(t("playersCount", { n: v.roster.length, max: v.max }))}">${v.roster.map((p) => {
       const note = [p.isHost ? t("hostBadge") : "", p.id === v.you ? t("youBadge") : "", p.online ? "" : t("offlineBadge")].filter(Boolean), can = host && !p.isHost;
-      const cls = `tag3 ${p.id === v.you ? "is-me" : ""} ${p.isHost ? "is-boss" : ""} ${p.online ? "" : "is-off"} ${mark === p.id ? "is-marked" : ""}`, inner = `<span class="tag3-name">${esc(p.name)}</span>${p.bot ? `<span class="tag3-bot">${esc(t("botBadge"))}</span>` : ""}${note.length ? `<span class="tag3-note">${esc(note.join(", "))}</span>` : ""}`;
+      const cls = `tag3 ${p.id === v.you ? "is-me" : ""} ${p.isHost ? "is-boss" : ""} ${p.online ? "" : "is-off"} ${mark === p.id ? "is-marked" : ""}`, inner = `<span class="tag3-name">${esc(p.name)}</span>${p.bot ? `<span class="tag3-bot">${esc(t("botBadge"))}</span>` : ""}${p.hushed ? root.BUNKER_CHAT.mark() : ""}${note.length ? `<span class="tag3-note">${esc(note.join(", "))}</span>` : ""}`;
       return `<li class="roster-row" data-k="g-${esc(p.id)}">${can ? `<button type="button" class="${cls}" data-guest="${esc(p.id)}" data-act="guest" data-id="${esc(p.id)}" aria-pressed="${mark === p.id}">${inner}</button>` : `<span class="${cls}" data-guest="${esc(p.id)}">${inner}</span>`}</li>`;
     }).join("")}</ol>`;
   }
   function lobby(app) {
-    const v = app.view, host = v.you === v.hostId, n = v.roster.length, need = Math.max(0, v.min - n), marked = host && v.roster.find((p) => p.id === app.ui.mark && !p.isHost), tools = !marked;
-    const say = marked ? t("removeAsk", { name: marked.name }) : host ? (n < 2 ? t("lobbyHint") : `${t("playersCount", { n, max: v.max })}. ${t("tapToRemove")}`) : t("waitingForHost");
+    const v = app.view, host = v.you === v.hostId, n = v.roster.length, need = Math.max(0, v.min - n), marked = host && v.roster.find((p) => p.id === app.ui.mark && !p.isHost), tools = !marked, may = marked && L.mayHush(v, marked.id);
+    const say = marked ? t(may ? "guestAsk" : "removeAsk", { name: marked.name }) : host ? (n < 2 ? t("lobbyHint") : `${t("playersCount", { n, max: v.max })}. ${t("tapToRemove")}`) : t("waitingForHost");
     return `${guests(app, v)}<main class="door-low lobby" id="main"><h1 class="sr">${esc(t("lobbyTitle"))}</h1><p class="sr code">${esc(t("roomCode"))}: ${esc(v.code.split("").join(" "))}</p>
       <p class="door-line" aria-live="polite">${esc(say)}</p>
       ${app.ui.set ? settings(v, host) : ""}
       <div class="door-form">${tools ? `
         <div class="door-tools">${btn("copyLink", t("copyLink"), host && need && !v.local ? "pl-go" : "", null, ICON.link)}${host ? btn("addBot", t("addBotShort"), "door-bot", null, "", n >= v.max ? "disabled" : "") : ""}${btn("doorSet", "", "pl-i", null, app.ui.set ? ICON.close : ICON.settings, `aria-label="${esc(t(app.ui.set ? "close" : "settings"))}" aria-expanded="${!!app.ui.set}" aria-controls="door-set"`)}</div>
         ${host ? btn("start", need ? t("needMore", { n: need }) : t("startGame"), need ? "door-main" : "pl-go door-main", null, "", need ? "disabled" : "") : ""}`
-        : `<div class="door-tools">${btn("unmark", t("keepPlayer"))}${btn("kick", t("kick"), "pl-stop", { id: marked.id })}</div>`}
+        : `<div class="door-tools">${btn("unmark", t("keepPlayer"))}${btn("kick", t("kick"), "pl-stop", { id: marked.id })}</div>${may ? btn("hush", t(marked.hushed ? "unhush" : "hush"), "", { id: marked.id, on: !marked.hushed }) : ""}`}
       </div></main>`;
   }
 

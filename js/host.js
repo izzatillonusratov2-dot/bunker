@@ -15,6 +15,16 @@
   const AWAY_MS = 15000;    // on top of that: how long the game waits for somebody it is waiting for
   const RESTORE_MS = 30000; // after a reload of the host: how long everybody has to come back
   const SLEPT_MS = 5000;    // a longer hole between two ticks means the page was asleep
+  const CHAT_KEEP = 50, CHAT_LONG = 200, CHAT_RUN = 3, CHAT_MS = 3000; // lines kept, letters in one, and so many lines in so much time
+
+  /** One plain line of text, or "" when nothing can be seen in it. */
+  function clean(text) {
+    if (typeof text !== "string") return "";
+    const s = text.slice(0, 2000)
+      .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")   // signs nobody sees, or that turn the text round
+      .replace(/[\u0000-\u001f\u007f-\u009f\s]+/g, " ").replace(/(\p{M}{3})\p{M}+/gu, "$1").trim();
+    return /[^\p{C}\p{Z}\p{M}]/u.test(s) ? Array.from(s).slice(0, CHAT_LONG).join("").trim() : "";
+  }
 
   function createHost(opts) {
     // opts: { code, name, token, local, dev, onLocal(msg), restore }
@@ -23,7 +33,7 @@
       code: opts.code,
       local: !!opts.local,
       hostId: null,
-      players: [], // {id, name, token, online, bot, lastSeen, offAt}
+      players: [], // {id, name, token, online, bot, lastSeen, offAt, hushed}; hushed: the host muted them, voice and chat
       settings: { timers: false, turnTime: 60, discussTime: 120, actions: true, events: true },
       game: null,
       rngState: null,
@@ -36,7 +46,11 @@
       said: [], // the bots' lines used in this game
       spoke: 0,
       destroyed: false,
-      voice: {} // playerId -> { muted, n }: who is in the voice room
+      voice: {}, // playerId -> { muted, n }: who is in the voice room
+      chat: [], // the last lines: { n, pid, name, text, out }. Not a part of the game: a game played again from its seed stays the same
+      chatN: 0,
+      wrote: new Map(), // playerId -> when they wrote their last lines
+      gagged: [] // tokens of muted people who left the lobby: whoever comes back is still muted
     };
     let rng = null;
 
@@ -46,6 +60,7 @@
       // the friends are not connected yet: they show as away until they say hello
       H.players = r.players.map((p) => { const here = p.bot || p.id === r.hostId; return Object.assign({}, p, { online: here, lastSeen: Date.now(), offAt: here || p.kicked ? null : Date.now() + RESTORE_MS }); });
       H.settings = Object.assign({ timers: false }, r.settings); H.game = r.game; H.rngState = r.rngState; H.said = r.said || [];
+      H.chat = r.chat || []; H.chatN = r.chatN || 0; H.gagged = r.gagged || [];
       if (H.game) {
         rng = E.makeRng(1); rng.setState(r.rngState);
         H.game = E.apply(H.game, { type: "slept", ms: Date.now() - r.savedAt }, Date.now(), rng).state;
@@ -61,8 +76,8 @@
       try {
         const data = {
           code: H.code, hostId: H.hostId, local: H.local, settings: H.settings,
-          players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot, kicked: p.kicked })),
-          game: H.game, said: H.said, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
+          players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot, kicked: p.kicked, hushed: p.hushed })),
+          game: H.game, said: H.said, chat: H.chat, chatN: H.chatN, gagged: H.gagged, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
         };
         localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       } catch (e) { /* storage full or blocked */ }
@@ -73,7 +88,7 @@
     function meta(pid) {
       return {
         code: H.code, hostId: H.hostId, you: pid, local: H.local, min: minPlayers, max: MAX_PLAYERS,
-        roster: H.players.map((p) => ({ id: p.id, name: p.name, online: !!p.online, bot: !!p.bot, isHost: p.id === H.hostId })),
+        roster: H.players.map((p) => ({ id: p.id, name: p.name, online: !!p.online, bot: !!p.bot, isHost: p.id === H.hostId, hushed: !!p.hushed })),
         settings: H.settings
       };
     }
@@ -115,8 +130,10 @@
     }
     // the host's own page comes last: it answers at once, and the others should have the list by then
     function voiceList() {
-      H.players.filter((p) => !p.bot).sort((a, b) => (a.id === H.hostId) - (b.id === H.hostId)).forEach((p) => post(p.id, { t: "voice", members: Object.assign({}, H.voice) }));
+      H.players.filter((p) => !p.bot).sort((a, b) => (a.id === H.hostId) - (b.id === H.hostId)).forEach((p) => post(p.id, voiceNow()));
     }
+    // hushed: whoever is on this list is heard by nobody. The sound does not pass through the host, so every page has to shut it out itself
+    const voiceNow = () => ({ t: "voice", members: Object.assign({}, H.voice), hushed: H.players.filter((p) => p.hushed).map((p) => p.id) });
     function voiceOut(pid) { if (H.voice[pid]) { delete H.voice[pid]; voiceList(); } }
     function voiceIn(pid, msg) {
       if (!P(pid)) return;
@@ -124,6 +141,30 @@
         if (msg.on) { H.voice[pid] = { muted: !!msg.muted, n: Number(msg.n) || 0 }; voiceList(); }
         else voiceOut(pid);
       } else if (msg.t === "rtc" && H.voice[pid] && H.voice[msg.to]) post(msg.to, { t: "rtc", from: pid, data: msg.data });
+    }
+
+    /* ---------- the text chat, and muting a person ---------- */
+    const chatAll = (pid) => post(pid, { t: "chat", all: H.chat });
+    function chatIn(pid, text) {
+      const p = P(pid), line = clean(text);
+      if (!p || !line) return;
+      if (p.hushed) return post(pid, { t: "chat", no: "hushedYou" });
+      const now = Date.now(), lately = (H.wrote.get(pid) || []).filter((at) => now - at < CHAT_MS);
+      if (lately.length >= CHAT_RUN) return post(pid, { t: "chat", no: "errChatFast" });
+      H.wrote.set(pid, lately.concat(now));
+      const m = { n: ++H.chatN, pid, name: p.name, text: line }, seat = H.game && H.game.players.find((x) => x.id === pid);
+      if (seat && seat.out) m.out = true;
+      H.chat = H.chat.concat(m).slice(-CHAT_KEEP);
+      H.players.filter((x) => !x.bot).forEach((x) => post(x.id, { t: "chat", add: m }));
+      save();
+    }
+    function hush(id, on) {
+      const p = P(id);
+      if (!p || p.bot || p.kicked || p.id === H.hostId || !!p.hushed === on) return;
+      p.hushed = on;
+      if (!on) H.gagged = H.gagged.filter((k) => k !== p.token);
+      voiceList();
+      broadcast();
     }
 
     /* ---------- engine ---------- */
@@ -195,6 +236,7 @@
           }
           return;
         }
+        case "hush": if (isHost) hush(intent.target, intent.on === true); return;
         case "start": {
           if (!isHost || H.game) return;
           if (H.players.length < minPlayers) return errorTo(pid, "needMoreErr");
@@ -251,10 +293,11 @@
       if (msg.t === "ping") { H.net.send(connId, { t: "pong" }); return; }
       if (msg.t === "intent") handleIntent(pid, msg.intent);
       if (msg.t === "voice" || msg.t === "rtc") voiceIn(pid, msg);
+      if (msg.t === "chat") chatIn(pid, msg.text);
       if (msg.t === "leave") {
         H.conns.delete(connId); H.tabs.delete(connId);
         voiceOut(pid);
-        if (!H.game) { H.players = H.players.filter((x) => x.id !== pid); broadcast(); }
+        if (!H.game) { if (p.hushed) H.gagged = H.gagged.concat(p.token).slice(-40); H.players = H.players.filter((x) => x.id !== pid); broadcast(); }
         else setOnline(p, false, true);
       }
     }
@@ -287,20 +330,23 @@
         });
         H.conns.set(connId, p.id); H.tabs.set(connId, tab);
         p.lastSeen = Date.now();
-        if (name) p.name = name;
+        if (name && !p.hushed) p.name = name; // a new name would be one more way to say something
         delete H.voice[p.id]; // a reloaded page has no microphone; one that only lost the line says so again
         setOnline(p, true, true);
-        voiceList();
+        voiceList(); chatAll(p.id);
         return;
       }
       if (H.game) return turnAway(connId, "errStarted");
       if (H.players.length >= MAX_PLAYERS) return turnAway(connId, "errFull");
       if (!name) return turnAway(connId, "errName");
       p = { id: "p-" + Net.randomId(5), name, token, online: true, bot: false, lastSeen: Date.now() };
+      const gag = [token, was].find((k) => k && H.gagged.includes(k));
+      if (gag) { p.hushed = true; H.gagged = H.gagged.filter((k) => k !== gag); }
       H.players.push(p);
       H.conns.set(connId, p.id); H.tabs.set(connId, tab);
       broadcast();
-      post(p.id, { t: "voice", members: H.voice });
+      if (gag) voiceList(); else post(p.id, voiceNow());
+      chatAll(p.id);
     }
     /** Does the game stand still until this person does something? */
     function waitedFor(p) {
@@ -390,6 +436,7 @@
           status(null);
           opts.onReady && opts.onReady(H.code);
           broadcast();
+          if (opts.restore) { post(H.hostId, voiceNow()); chatAll(H.hostId); }
         },
         onConnect, onData, onClose,
         onSignal(up) { status(up ? null : "netServer"); },
@@ -411,6 +458,7 @@
       intent(intent) { handleIntent(H.hostId, intent); },
       refresh() { sendTo(H.hostId); },
       voice(msg) { voiceIn(H.hostId, msg); },
+      chat(text) { chatIn(H.hostId, text); },
       /** The page is looked at again, or the internet is back. */
       wake() {
         if (H.destroyed) return;

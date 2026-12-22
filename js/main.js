@@ -10,6 +10,7 @@
   const I = root.BUNKER_I18N;
   const Snd = root.BUNKER_SOUND;
   const Stay = root.BUNKER_STAY;
+  const Chat = root.BUNKER_CHAT;
   const t = I.t;
 
   const params = new URLSearchParams(location.search);
@@ -105,6 +106,7 @@
     updateTimers(true);
     const sk = document.querySelector(".skip-link"); if (sk) sk.textContent = t("skipLink");
     document.title = app.code && app.screen === "room" ? t("title") + " " + app.code : t("title");
+    Chat.sync(app);
   }
   /* Over the 3D table the page is not rebuilt: only what differs is changed, so cards glide, a turning card
    * keeps turning and the keyboard focus stays while messages arrive. data-k names a thing that stays the same. */
@@ -307,7 +309,7 @@
   }
   function insets3d() {
     if (!t3.api || !app.in3d) return;
-    const W = root.innerWidth, H = root.innerHeight, r = (s) => { const n = el.querySelector(s); return n && !n.hidden ? n.getBoundingClientRect() : null; };
+    const W = root.innerWidth, H = Chat.height(), r = (s) => { const n = el.querySelector(s); return n && !n.hidden ? n.getBoundingClientRect() : null; };
     const head = r(".g3-top .tb-timer") || r(".menu-btn"), dock = r(".dock"), low = dock ? dock.top : H;
     // paper slips with news lie just above everything else at the bottom
     body.style.setProperty("--low", Math.round(H - low) + "px");
@@ -327,7 +329,7 @@
   const whenSeen = (f) => { if (app.scene) after.push(f); else f(); };
   /** Where the round window lies: middle and radius of the glass, in pixels. */
   function hatchAt() {
-    const W = root.innerWidth, H = root.innerHeight, wide = W >= 1024 || (W > H && H < 560), r = Math.max(W * .142, wide ? Math.min(W * .26, H * .345) : Math.min(W * .43, H * .205));
+    const W = root.innerWidth, H = Chat.height(), wide = W >= 1024 || (W > H && H < 560), r = Math.max(W * .142, wide ? Math.min(W * .26, H * .345) : Math.min(W * .43, H * .205));
     return { x: W / 2, y: wide ? Math.max(1.36 * r + 4, H * .47) : 1.36 * r + Math.max(4, (H - 700) * .06), r };
   }
   function hatchFrame() { const h = hatchAt(); for (const [k, x] of [["--hx", h.x], ["--hy", h.y], ["--hr", h.r]]) body.style.setProperty(k, x.toFixed(1) + "px"); }
@@ -474,6 +476,8 @@
   const toastBox = document.getElementById("toasts");
   function toast(text, kind, ms) {
     if (!text) return;
+    const same = Array.from(toastBox.children).find((x) => x.textContent === text);
+    if (same) same.remove(); // the same news again: once is enough
     const n = document.createElement("div");
     n.className = "toast " + (kind || "");
     n.textContent = text;
@@ -525,6 +529,7 @@
       return;
     }
     if (msg.t === "voice" || msg.t === "rtc") { Voice.onMessage(msg); return; }
+    if (msg.t === "chat") { Chat.onMessage(msg); return; }
     if (msg.t === "say") { if (app.view && app.view.players) root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(app.view, msg.pid), () => { if (!app.in3d) render(); }); return; }
     if (msg.t === "toast") { toast(t(msg.key, msg.vars)); return; }
     if (msg.t === "error") {
@@ -541,7 +546,7 @@
   // whatever no longer fits the moment is put away
   function tidy(prev) {
     const v = app.view, ui = app.ui;
-    if (!v.players || v.phase === "end") root.BUNKER_SAY.clear();
+    if (!v.players || v.phase === "end") root.BUNKER_SAY.clear(true); // what people write stays
     if (!v.players || QUIET.includes(v.phase)) root.BUNKER_OPENED.clear();
     else root.BUNKER_OPENED.mine(v.phase === "reveal" && !!v.turn && v.turn.pid === v.you);
     if (v.phase === "lobby") { if (!v.roster.some((p) => p.id === ui.mark)) ui.mark = null; return; }
@@ -618,6 +623,7 @@
           break;
         case "excluded":
           app.anim.add("x:" + e.pid);
+          if (e.pid === me && e.how !== "kicked") whenSeen(() => { if (app.view && app.view.phase !== "end") toast(t("spectatorHint"), "", 6000); });
           if (e.how === "kicked") toast(t("logKicked", { name: N(e.pid) }));
           break;
         case "revenge": if (!app.scene) toast(t("revengeLine", { name: N(e.pid), target: N(e.target) }), "", 6000); break;
@@ -653,6 +659,20 @@
         if (h3.api && h3.api.voice) h3.api.voice(id, levels[id]);
       }
     }
+  });
+
+  /* ---------- the text chat (js/chat.js) ---------- */
+  Chat.init({
+    send(text) {
+      if (app.role === "host" && app.host) { app.host.chat(text); return true; }
+      if (!app.client || !joined) return false;
+      app.client.send({ t: "chat", text });
+      return true;
+    },
+    me: () => app.view && app.view.you,
+    changed() { if (app.view) render(); },
+    say(text, calm) { toast(text, calm ? "" : "is-error", 7000); },
+    plate(m) { root.BUNKER_SAY.write(Object.assign({}, m, { name: app.view ? UI.nameOf(app.view, m.pid).replace(/^\?$/, m.name) : m.name }), () => { if (app.view && app.view.players && !app.in3d) render(); }); }
   });
 
   /* ---------- sending ---------- */
@@ -829,6 +849,7 @@
 
   function leaveRoom(notify, keep) {
     Voice.stop(!keep);
+    Chat.reset(); root.BUNKER_SAY.clear();
     root.BUNKER_OPENED.clear();
     clearInterval(pinger); clearInterval(watchdog); clearTimeout(retryTimer); clearTimeout(probeTimer); probeTimer = retryTimer = null;
     gen++; joined = false; down = null;
@@ -866,6 +887,13 @@
   const ACT = {
     voice() { Voice.toggle(); },
     voiceLeave() { Voice.leave(); },
+    chat() { app.ui.menu = app.ui.set = false; if (!Chat.open && app.in3d) { const ui = app.ui; ui.tab = ui.see = ui.look = ui.lift = ui.turned = null; } Chat.toggle(); },
+    hush(d) {
+      const on = d.on === "true", name = UI.nameOf(app.view, d.id);
+      if (app.view.phase === "lobby") app.ui.mark = null;
+      send({ type: "hush", target: d.id, on });
+      if (on) toast(t("hushDone", { name }), "", 5000);
+    },
     lang(d) { I.setLang(d.v); render(); },
     mute() { Snd.setMuted(!Snd.muted); render(); },
     create() { const n = readName(); if (!n) return; app.formError = null; Host.clearSaved(); createRoom(n); },
@@ -1102,7 +1130,7 @@
   for (const n of ["keyup", "blur"]) root.addEventListener(n, () => { if (t3.api) t3.api.turn(0, 0); });
   stageEl.addEventListener("pointerdown", () => stageEl.classList.add("was-turned"));
   let rz = null;
-  root.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (app.door) { app.wide = root.innerWidth >= 1024; hallFrame(); if (h3.state === "on" && screenKey() === "lobby") crew(); return; } const w = root.innerWidth >= 1024; if (w !== app.wide || app.out || app.fin || (app.in3d && app.ui.tab === "table")) render(); else insets3d(); }, 150); });
+  root.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (Chat.held) return; if (app.door) { app.wide = root.innerWidth >= 1024; hallFrame(); if (h3.state === "on" && screenKey() === "lobby") crew(); return; } const w = root.innerWidth >= 1024; if (w !== app.wide || app.out || app.fin || (app.in3d && app.ui.tab === "table")) render(); else insets3d(); }, 150); });
 
   /* ---------- boot ---------- */
   document.documentElement.lang = I.lang;

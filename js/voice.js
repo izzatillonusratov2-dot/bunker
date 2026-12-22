@@ -3,7 +3,9 @@
  * The host only keeps the list of who is in and passes notes between them, over the game's own channel
  * (so it works in ?local=1 too):
  *   to the host:   { t:"voice", on, muted, n }     { t:"rtc", to, data }
- *   from the host: { t:"voice", members:{ id:{ muted, n } } }     { t:"rtc", from, data }
+ *   from the host: { t:"voice", members:{ id:{ muted, n } }, hushed:[id] }     { t:"rtc", from, data }
+ * hushed: the host has muted these people. The sound never passes through the host, so every page shuts it out by itself
+ * (gate()), and their own page sends silence. Their connections stay: they still hear, and are heard at once when it is over.
  * The smaller player id makes the offer. n is new with every join, so a reload gets a fresh connection.
  *
  *   BUNKER_VOICE.init({ send, me, name, changed, say, levels })
@@ -20,11 +22,17 @@
   const KEY = "bunker-voice";
   let room = "", devices = null, taking = false, quietTrack = false;
   let hooks = null, joined = false, joining = false, muted = false, stream = null, ctx = null, mine = null, n = 0, timer = null;
-  let members = {};
+  let members = {}, hushed = new Set();
   const peers = new Map(); // playerId -> { pc, n, audio, meter, queue, chain, since, told, restarted, again }
   const levels = {};
 
   const me = () => hooks && hooks.me();
+  const quiet = () => muted || hushed.has(me()); // my microphone is off, by me or by the host
+  /** Who may be heard: opens and shuts my microphone and everybody's sound. */
+  function gate() {
+    if (stream) stream.getAudioTracks().forEach((tr) => { tr.enabled = !quiet(); });
+    peers.forEach((p, id) => p.pc.getReceivers().forEach((r) => { if (r.track) r.track.enabled = !hushed.has(id); }));
+  }
   const tell = () => hooks.send({ t: "voice", on: joined, muted, n });
 
   /* ---------- loudness ---------- */
@@ -67,6 +75,7 @@
         document.body.appendChild(p.audio);
       }
       p.audio.srcObject = src;
+      gate();
       play(p.audio);
       p.meter = meter(src);
     };
@@ -131,8 +140,8 @@
   }, { passive: true }));
 
   /* ---------- the list from the host ---------- */
-  function onList(list) {
-    members = list || {};
+  function onList(list, shut) {
+    members = list || {}; hushed = new Set(shut || []);
     if (joined) {
       // the host does not know about us (we came back after a lost connection): start again
       if (!members[me()]) { dropAll(); tell(); }
@@ -141,6 +150,7 @@
         Object.keys(members).forEach((id) => { if (id !== me()) peer(id); });
       }
     }
+    gate();
     run();
     hooks.changed();
   }
@@ -153,7 +163,7 @@
   }
   function onMessage(msg) {
     if (!hooks) return;
-    if (msg.t === "voice") onList(msg.members);
+    if (msg.t === "voice") onList(msg.members, msg.hushed);
     else if (msg.t === "rtc") onNote(msg.from, msg.data);
   }
 
@@ -173,7 +183,7 @@
     stream = got;
     if (mine) mine.node.disconnect();
     mine = got ? meter(got) : null;
-    if (got) { got.getAudioTracks().forEach((tr) => { tr.enabled = !muted; }); follow(track()); }
+    if (got) { gate(); follow(track()); }
   }
   const ask = () => root.navigator.mediaDevices.getUserMedia(MIC_WANT);
 
@@ -252,9 +262,10 @@
   }
   function toggle() {
     if (!joined) return join();
+    if (hushed.has(me())) { hooks.say(t("hushedYou")); return; }
     if (!stream) { muted = false; return retake(); }
     muted = !muted;
-    stream.getAudioTracks().forEach((tr) => { tr.enabled = !muted; });
+    gate();
     remember();
     tell();
     hooks.changed();
@@ -283,7 +294,7 @@
     run();
   }
   /** Out of the game altogether. keep: the room lives on, this page may come back to it. */
-  function stop(drop_) { members = {}; if (drop_) forget(); close(); }
+  function stop(drop_) { members = {}; hushed = new Set(); if (drop_) forget(); close(); }
 
   /* ---------- who is speaking ---------- */
   function look() {
@@ -292,7 +303,7 @@
     for (const id of Object.keys(levels)) delete levels[id];
     Object.keys(members).forEach((id) => {
       const p = peers.get(id);
-      levels[id] = members[id].muted ? 0 : loudness(id === self ? mine : p && p.meter);
+      levels[id] = members[id].muted || hushed.has(id) ? 0 : loudness(id === self ? mine : p && p.meter);
       if (p && p.since && !p.told && now - p.since > DEAF_MS) { p.told = true; hooks.say(t("voiceDeaf", { name: hooks.name(id) })); }
     });
     mark(self);
@@ -301,7 +312,7 @@
   // the light and the crossed microphone sit on the name tags, wherever they are drawn
   function mark(self) {
     document.querySelectorAll("[data-pid], [data-guest]").forEach((el) => {
-      const id = el.dataset.pid || el.dataset.guest, m = members[id], talks = !!m && levels[id] > TALK, off = !!m && m.muted;
+      const id = el.dataset.pid || el.dataset.guest, m = members[id], talks = !!m && levels[id] > TALK, off = !!m && m.muted && !hushed.has(id); // muted by the host has its own sign
       el.classList.toggle("is-speaking", talks);
       let x = el.querySelector(":scope > .mic-off");
       if (off && !x) { x = document.createElement("i"); x.className = "mic-off"; x.innerHTML = ICON.off; el.appendChild(x); }
@@ -318,13 +329,14 @@
 
   /** The square buttons for a top bar. onlyIn: show nothing until somebody has joined. */
   function buttons(onlyIn) {
+    const shut = hushed.has(me()), still = muted || shut;
     if (!joined) return onlyIn ? "" : `<div class="voice" data-k="voice"><button type="button" class="pl pl-s voice-join" data-act="voice">${ICON.mic}<span>${esc(t("voiceJoin"))}</span></button></div>`;
-    return `<div class="voice" data-k="voice"><button type="button" class="pl pl-s pl-i voice-leave" data-act="voiceLeave" aria-label="${esc(t("voiceLeave"))}">${ICON.leave}</button><button type="button" class="pl pl-s pl-i voice-mic ${muted ? "is-muted" : ""}" data-act="voice" aria-pressed="${!muted}" aria-label="${esc(t(muted ? "voiceUnmute" : "voiceMute"))}">${muted ? ICON.off : ICON.mic}</button></div>`;
+    return `<div class="voice" data-k="voice"><button type="button" class="pl pl-s pl-i voice-leave" data-act="voiceLeave" aria-label="${esc(t("voiceLeave"))}">${ICON.leave}</button><button type="button" class="pl pl-s pl-i voice-mic ${still ? "is-muted" : ""} ${shut ? "is-hushed" : ""}" data-act="voice" aria-pressed="${!still}" aria-label="${esc(t(shut ? "hushedYou" : muted ? "voiceUnmute" : "voiceMute"))}">${still ? ICON.off : ICON.mic}</button></div>`;
   }
 
   root.BUNKER_VOICE = {
     init(h) { hooks = h; }, join: () => join(), toggle, leave, stop, resume, onMessage, buttons,
     get joined() { return joined; },
-    state() { const out = { joined, muted, members, mic: stream ? stream.getTracks().map((x) => x.readyState) : [], peers: {} }; peers.forEach((p, id) => { out.peers[id] = p.pc.connectionState; }); return out; }
+    state() { const out = { joined, muted, members, hushed: Array.from(hushed), levels: Object.assign({}, levels), mic: stream ? stream.getTracks().map((x) => x.readyState) : [], peers: {} }; peers.forEach((p, id) => { out.peers[id] = p.pc.connectionState; }); return out; }
   };
 })(window);

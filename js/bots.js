@@ -159,7 +159,6 @@
       return { delay: wait("briefing"), intent: { type: "briefingDone" } };
     }
     if (self.out) {
-      // somebody voted out sees every card; suspicion() still reads only the open ones
       if (v.phase === "revenge" && v.revenge && v.revenge.pid === me && others.length) {
         return { delay: wait("revenge"), intent: { type: "revengePick", target: ranked(v, me, others, 1).id } };
       }

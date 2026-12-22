@@ -20,7 +20,7 @@ body.is-glass :is(.sc, .theirs, .over, .found, .tool, .col-name) { pointer-event
 .sc-pic { flex: 1 1 0; min-height: 0; overflow: hidden; }
 .sc-txt { flex: none; display: block; padding: 7px 4px 4px; font: 700 14px/1.12 var(--f); text-align: center; text-wrap: balance; }
 .sc-txt.is-tight, .is-stack .sc-txt.is-tight { padding-inline: 1px; letter-spacing: -.025em; }
-.sc-txt.is-cut > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; }
+.sc-txt.is-cut > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .sc-txt small { font-size: .9em; font-weight: 600; color: #33383f; }
 /* not revealed: the back, with the name of its place in the hand */
 .sc.is-back .sc-in { --paper: #14171c; background: radial-gradient(circle at 50% 45%, rgba(190, 20, 28, .5), transparent 70%), var(--engrave), linear-gradient(#20242b, #0a0b0e); }

@@ -67,7 +67,7 @@
     const row = (act, ic, label, data) => `<button type="button" class="menu-row" data-act="${act}" ${data || ""}>${ic}<span>${esc(label)}</span></button>`;
     return `<header class="topbar g3-top">
       ${v.settings.timers ? `<div class="tb-timer" data-timer role="timer" aria-live="off">--:--</div>` : ""}
-      ${root.BUNKER_VOICE.buttons(v.phase === "end")}
+      ${root.BUNKER_VOICE.buttons(v.phase === "end")}${root.BUNKER_CHAT.button()}
       <button type="button" class="pl pl-s pl-i menu-btn" data-act="menu" aria-expanded="${!!open}" aria-controls="menu" aria-label="${esc(t(open || away(app) ? "close" : "menu"))}">${open || away(app) ? ICON.close : ICON.menu}</button>
       ${open ? `<div class="menu plate" id="menu">
         <p class="menu-round">${esc(t("round", { r: v.round || 1, total: v.totalRounds }))}<b>${esc(parts.phaseName(v))}</b></p>

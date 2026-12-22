@@ -8,7 +8,7 @@
  *   ui.tab  = table | news | bunker      ui.cat: the category on the cloth (phone)
  *
  * Secrets: a hidden card is null in the view, so nothing here can say more than "not revealed".
- * Only the excluded, who see everything, and cards you looked at with a special card show a face early.
+ * Only cards you looked at with a special card show a face early. Whoever is out sees what everybody sees.
  */
 (function (root) {
   "use strict";
@@ -37,7 +37,7 @@
     const cap = { capacity: v.capacity }, mine = p.id === v.you;
     const one = (key, cat, c) => {
       const peek = !mine && !(c && c.rev) && !c && (v.peeks || []).filter((x) => x.target === p.id && x.cat === key).pop();
-      const open = !!(c && c.rev), shown = open || (c && !mine) || !!peek;       // your own hidden cards lie face down here too: this is what the others see
+      const open = !!(c && c.rev), shown = open || !!peek;       // your own hidden cards lie face down here too: this is what the others see
       return { key, cat, label: t("cat_" + cat), open, shown, peek: !!peek, value: shown ? I.value(cat, open || !peek ? c : peek.card, cap) : "" };
     };
     const list = E.CATS.map((c) => one(c, c, p.cards[c]));
@@ -60,10 +60,13 @@
       : `<div class="${cls}" data-k="sc-${o.id}-${x.key}" style="--i:${o.i}" role="img" aria-label="${esc(aria)}">${inner}</div>`;
   }
 
+  /** The host may mute every real person who is still in the room. */
+  const mayHush = (v, id) => { const host = (v.meta || v).hostId, r = ((v.meta && v.meta.roster) || v.roster).find((x) => x.id === id), p = v.players && byId(v, id); return v.you === host && !!r && id !== host && !r.bot && !(p && p.outHow === "kicked"); };
+
   /* ---------- a person ---------- */
   const others = (v) => { const at = Math.max(0, v.players.findIndex((p) => p.id === v.you)); return [...v.players.slice(at + 1), ...v.players.slice(0, at)]; };
   function person(app) {
-    const v = app.view, p = byId(v, app.ui.see), list = cardsOf(v, p), n = nameOf(v, p.id);
+    const v = app.view, p = byId(v, app.ui.see), list = cardsOf(v, p), n = nameOf(v, p.id), r = v.meta.roster.find((x) => x.id === p.id) || {};
     const notes = [];
     if (!p.out) {
       if (v.effects.immune.includes(p.id)) notes.push(t("immuneBadge"));
@@ -73,8 +76,9 @@
     }
     const go = (d, key) => `<button type="button" class="pl pl-s pl-i" data-act="step" data-d="${d}" aria-label="${esc(t(key))}">${ARROW[d < 0 ? "prev" : "next"]}</button>`;
     return `<section class="theirs" data-k="see-${esc(p.id)}" data-swipe role="dialog" aria-label="${esc(t("dossierOf", { name: n }))}">
-      <div class="theirs-head">${go(-1, "prevPerson")}<h2><span>${esc(n)}</span>${p.out ? `<b class="outs">${esc(t("stampRejected"))}</b>` : notes.length ? `<small>${esc(notes.join(", "))}</small>` : ""}</h2>${go(1, "nextPerson")}</div>
+      <div class="theirs-head">${go(-1, "prevPerson")}<h2><span>${esc(n)}</span>${p.out ? `<b class="outs">${esc(t("stampRejected"))}</b>` : notes.length ? `<small>${esc(notes.join(", "))}</small>` : ""}${r.hushed ? `<small class="is-hushed">${esc(t("hushedBadge"))}</small>` : ""}</h2>${go(1, "nextPerson")}</div>
       <div class="theirs-cards" style="--cols:${list.length > 8 ? Math.ceil(list.length / 2) : 4};--n:${list.length}">${list.map((x, i) => small(v, { x, i, id: p.id })).join("")}</div>
+      ${mayHush(v, p.id) ? `<button type="button" class="pl pl-s hush-btn" data-act="hush" data-id="${esc(p.id)}" data-on="${!r.hushed}">${esc(t(r.hushed ? "unhush" : "hush"))}</button>` : ""}
     </section>`;
   }
 
@@ -89,7 +93,7 @@
     const a = x.cat === "action" && I.action(p.action.id);
     const card = bigCard({ cat: x.cat, label: x.label, text: x.value, note: a ? a.text : "", mark: a && x.used ? `<span class="ink ink-l">${esc(t("cardUsed"))}</span>` : mark });
     const tool = ([k, c]) => `<div class="tool-spot"><button type="button" class="tool tool-${c}" data-act="react" data-id="${esc(id)}" data-cat="${cat}" data-kind="${k}" aria-pressed="${tl[k].includes(v.you)}" aria-label="${esc(t("reactAria", { kind: word(k), cat: x.label, name: nameOf(v, id), n: tl[k].length }))}"><i class="tool-knob"></i><span class="tool-base">${esc(word(k))}${tl[k].length ? `<b>${tl[k].length}</b>` : ""}</span></button><p class="tool-who">${esc(names(v, tl[k]))}</p></div>`;
-    const note = x.peek ? t("peekSeen") : !x.open ? t("outsideSees") : "";
+    const note = x.peek ? t("peekSeen") : "";
     const said = !can && x.open ? KINDS.filter(([k]) => tl[k].length).map(([k, c]) => `<p class="said said-${c}"><b>${esc(word(k))}</b> ${esc(names(v, tl[k]))}</p>`).join("") : "";
     return `<div class="lift is-look ${can ? "has-tools" : ""}" data-k="look-${esc(id)}-${cat}" role="dialog" aria-label="${esc(nameOf(v, id) + ": " + x.label)}" data-act-bg="shutLook" data-swipe>
       <p class="look-who"><span>${esc(id === v.you ? t("verdictYou") : nameOf(v, id))}</span></p>
@@ -238,5 +242,5 @@
   }
 
   const needIcon = (need) => svg(D[BY[need]] || D.box);
-  root.BUNKER_LOOK = { needIcon, roomIcon, roomText, small, teleHead, picture, newsPicture, person, close, cloth, telegram, eventWords, eventCard, plan, found, log, seals, stampWords, cardsOf, others, tallyOf, names };
+  root.BUNKER_LOOK = { mayHush, needIcon, roomIcon, roomText, small, teleHead, picture, newsPicture, person, close, cloth, telegram, eventWords, eventCard, plan, found, log, seals, stampWords, cardsOf, others, tallyOf, names };
 })(window);

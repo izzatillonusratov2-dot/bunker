@@ -109,7 +109,7 @@
     return `<header class="topbar steel">
       <div class="tb-left">${left}</div>
       ${timer}
-      <div class="tb-right">${inGame ? root.BUNKER_VOICE.buttons(v.phase === "end") : ""}${langSwitch()}${soundToggle(app)}<button type="button" class="tb-btn" data-act="leave">${esc(t("leave"))}</button></div>
+      <div class="tb-right">${inGame ? root.BUNKER_VOICE.buttons(v.phase === "end") + root.BUNKER_CHAT.button() : ""}${langSwitch()}${soundToggle(app)}<button type="button" class="tb-btn" data-act="leave">${esc(t("leave"))}</button></div>
     </header>`;
   }
 
@@ -169,6 +169,7 @@
     const b = [];
     if (p.id === v.meta.hostId) b.push(t("hostBadge"));
     if (r.bot) b.push(t("botBadge"));
+    if (r.hushed) b.push(t("hushedBadge"));
     if (!p.out && v.offline.includes(p.id)) b.push(t("offlineBadge"));
     if (!p.out && v.effects.immune.includes(p.id)) b.push(t("immuneBadge"));
     if (!p.out && v.effects.muted.includes(p.id)) b.push(t("mutedBadge"));
@@ -219,13 +220,14 @@
         <span class="badges">${badgesFor(v, p)}</span>
         <span class="prow-count">${esc(t("cardsOpen", { n: openCount }))}</span>
       </button>
-      ${said && said.pid === p.id ? `<p class="said-line" aria-live="polite">${esc(said.text)}</p>` : ""}
+      ${said && said.pid === p.id ? `<p class="said-line" aria-live="polite">${said.out ? `<b>${esc(t("chatOutside"))}</b> ` : ""}${esc(said.text)}</p>` : ""}
       ${!expanded && known.length ? `<ul class="prow-known">${known.map((c) => `<li><span class="prow-last-cat">${esc(t("cat_" + c))}:</span> ${esc(I.value(c, p.cards[c], { capacity: v.capacity }))}</li>`).join("")}</ul>` : ""}
       ${expanded ? `<div class="prow-cards">${mini}</div>` : ""}
       ${expanded ? reactions(v, p, known) : ""}
       ${expanded && extras.length ? `<p class="prow-extra"><span class="prow-last-cat">${esc(t("alsoCarrying"))}:</span> ${extras.map((x) => esc(I.card("baggage", x.id))).join(", ")}</p>` : ""}
       ${expanded && act ? `<p class="prow-extra"><span class="prow-last-cat">${esc(t("cat_action"))}:</span> ${esc(I.action(act.id).name)}${act.used ? " (" + esc(t("cardUsed")) + ")" : ""}</p>` : ""}
       ${peeks.map((x) => `<p class="prow-peek"><span class="prow-last-cat">${esc(t("peekTitle"))}:</span> ${esc(t("cat_" + x.cat))}, ${esc(I.value(x.cat, x.card, { capacity: v.capacity }))}</p>`).join("")}
+      ${expanded && root.BUNKER_LOOK.mayHush(v, p.id) ? `<p class="prow-hush"><button type="button" class="btn btn-small" data-act="hush" data-id="${esc(p.id)}" data-on="${!rosterOf(v, p.id).hushed}">${esc(t(rosterOf(v, p.id).hushed ? "unhush" : "hush"))}</button></p>` : ""}
       ${canVote ? `<div class="prow-vote"><button type="button" class="btn ${myVote ? "btn-stamp" : "btn-ink"}" data-act="vote" data-id="${esc(p.id)}" aria-pressed="${myVote}">${esc(myVote ? t("yourVoteFor", { name: p.name }) : t("castVote"))}</button></div>` : ""}
       ${p.out ? stamp(t("stampRejected"), "stamp-row" + (app.anim.has("x:" + p.id) ? " stamp-in" : "")) : ""}
     </article>`;
