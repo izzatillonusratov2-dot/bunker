@@ -96,19 +96,48 @@
   }
 
   /* ---------- create ---------- */
-  function createGame(players, settings, rng) {
+  /** Cards of the last games come back last: first those not in `seen` (newest first), then the oldest of them. */
+  function rested(pool, seen) {
+    if (!seen || !seen.length) return pool;
+    const fresh = pool.filter((x) => !seen.includes(x.id));
+    if (fresh.length) return fresh;
+    return pool.slice().sort((a, b) => seen.indexOf(b.id) - seen.indexOf(a.id)).slice(0, Math.max(1, Math.ceil(pool.length / 3)));
+  }
+  /** The new list of seen cards after a game: { profession: [ids, newest first], ..., room: [ids] }. */
+  function seenAfter(seen, game) {
+    const out = {}, now = Object.assign({ room: game.features.map((f) => f.id) }, game.dealt);
+    Object.keys(now).forEach((c) => {
+      const old = seen && Array.isArray(seen[c]) ? seen[c] : [];
+      out[c] = now[c].concat(old.filter((id) => !now[c].includes(id)));
+    });
+    return out;
+  }
+  /** False for a saved game with cards this version no longer has. */
+  function knownCards(game) {
+    const has = (list, id) => list.some((x) => x.id === id);
+    return game.features.every((f) => has(DECK.bunkerFeatures, f.id)) &&
+      game.players.every((p) => Object.keys(POOL).every((c) => p.cards[c].id === "nothing" || has(DECK[POOL[c]], p.cards[c].id)));
+  }
+
+  function createGame(players, settings, rng, seen) {
     const st = Object.assign({}, DEFAULTS, settings || {});
     const cat = pick(rng, DECK.catastrophes);
     const years = rint(rng, cat.years[0], cat.years[1]);
     const capacity = Math.floor(players.length / 2);
     const { R, sched } = computeSchedule(players.length, capacity);
-    const features = shuffle(rng, DECK.bunkerFeatures).slice(0, 5).map((f) => ({ id: f.id, rev: false }));
+    const seenOf = (c) => (seen && Array.isArray(seen[c]) ? seen[c] : []);
+    const newRooms = rested(DECK.bunkerFeatures, seenOf("room"));
+    const rooms = newRooms.length >= 5 ? newRooms : newRooms.concat(rested(DECK.bunkerFeatures.filter((f) => !newRooms.includes(f)), seenOf("room")));
+    const features = shuffle(rng, rooms).slice(0, 5).map((f) => ({ id: f.id, rev: false }));
     const dealt = {};
     Object.keys(POOL).forEach((c) => { dealt[c] = []; });
 
-    const draw = (c, sex) => {
-      const pool = DECK[POOL[c]].filter((x) => !dealt[c].includes(x.id) && (!x.sex || x.sex === sex) &&
+    const poolFor = (c, sex) => DECK[POOL[c]].filter((x) => !dealt[c].includes(x.id) && (!x.sex || x.sex === sex) &&
         (c !== "profession" || (PEOPLE[x.id].sex === sex && freeFace(dealt[c], x.id))));
+    // Everybody gets one or two funny cards, the rest say plainly what the person has: something to laugh about, a lot to argue about.
+    const funnyFor = (sex) => shuffle(rng, Object.keys(POOL).filter((c) => poolFor(c, sex).some((x) => x.joke))).slice(0, 1 + Math.floor(rng() * 2));
+    const draw = (c, sex, funny) => {
+      const all = poolFor(c, sex), kind = all.filter((x) => !!x.joke === funny), pool = rested(kind.length ? kind : all, seenOf(c));
       if (!pool.length) return null;
       const card = pick(rng, pool);
       dealt[c].push(card.id);
@@ -118,9 +147,9 @@
     const actionIds = shuffle(rng, DECK.actions.map((a) => a.id));
     const ps = players.map((pl, i) => {
       const sex = rng() < 0.5 ? "m" : "f";
-      const cards = {};
+      const cards = {}, funny = funnyFor(sex);
       CATS.forEach((c) => {
-        cards[c] = c === "biology" ? { sex, age: ageFor(rng, cards.profession.id), rev: false } : { id: draw(c, sex), rev: false };
+        cards[c] = c === "biology" ? { sex, age: ageFor(rng, cards.profession.id), rev: false } : { id: draw(c, sex, funny.includes(c)), rev: false };
       });
       const action = st.actions && i < actionIds.length ? { id: actionIds[i], used: false, rev: false } : null;
       return { id: pl.id, name: pl.name, bot: !!pl.bot, seat: i, cards, action, extra: [], out: false, outHow: null, outRound: null };
@@ -1209,7 +1238,7 @@
   }
 
   return {
-    CATS, DEFAULTS, makeRng, createGame, apply, viewFor, cardDef, faceOf, tagsOf,
+    CATS, DEFAULTS, makeRng, createGame, seenAfter, knownCards, apply, viewFor, cardDef, faceOf, tagsOf,
     computeSchedule, reproCapable, hiddenCats, hostNextOf, helpCats, dueAt, IDLE_MS, HOST_STEPS, DECK
   };
 });

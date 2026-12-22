@@ -205,7 +205,8 @@
           const speed = (root.BUNKER_BOTS && root.BUNKER_BOTS.speed) || 1;
           H.said = [];
           if (root.BUNKER_BOTS && root.BUNKER_BOTS.reset) root.BUNKER_BOTS.reset();
-          H.game = E.createGame(seats, Object.assign({}, H.settings, { resultTime: E.DEFAULTS.resultTime / speed }), rng);
+          H.game = E.createGame(seats, Object.assign({}, H.settings, { resultTime: E.DEFAULTS.resultTime / speed }), rng, seenCards());
+          keepSeen(H.game);
           H.players.forEach((p) => { if (!p.online && !p.bot) H.game = E.apply(H.game, { type: "setOnline", pid: p.id, online: false }, Date.now(), rng).state; });
           broadcast([{ t: "start" }]);
           return;
@@ -432,10 +433,16 @@
     };
   }
 
+  // which cards came in the last games on this device, so that the next game starts with others
+  const SEEN_KEY = "bunker-seen-cards";
+  function seenCards() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "null"); } catch (e) { return null; } }
+  function keepSeen(game) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(E.seenAfter(seenCards(), game))); } catch (e) { /* */ } }
+
   function savedHost() {
     try {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
       if (!d || !d.code || Date.now() - d.savedAt > 6 * 3600 * 1000) return null;
+      if (d.game && !E.knownCards(d.game)) return null;   // saved by a version with other cards
       return d;
     } catch (e) { return null; }
   }
