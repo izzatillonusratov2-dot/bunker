@@ -27,13 +27,21 @@
   const meOf = (v) => v.players.find((p) => p.id === v.you);
   const nameOf = (v, id) => { const r = v.meta.roster.find((p) => p.id === id) || v.players.find((p) => p.id === id); return r ? r.name : "?"; };
   const turnOpen = (v) => v.phase === "reveal" && v.turn && v.turn.pid === v.you && !v.paused && v.turn.count < v.turn.required;
-  const canReveal = (v, cat) => { const me = meOf(v); return !!(turnOpen(v) && me.cards[cat] && !me.cards[cat].rev && (!v.turn.needProf || cat === "profession")); };
+  /** What the event on the table wants from you: card (open one of yours), person (choose somebody), help, or "" */
+  function eventWants(v) {
+    const e = v.phase === "event" && v.event, me = meOf(v);
+    if (!e || e.stage !== "ask" || !me || me.out || v.paused) return "";
+    const kind = E.cardDef("event", e.id).kind;
+    return kind === "solve" ? "help" : e.pid !== v.you ? "" : kind === "one" ? "card" : "person";
+  }
+  const canReveal = (v, cat) => { const me = meOf(v); if (eventWants(v) === "card") return !!(me.cards[cat] && !me.cards[cat].rev); return !!(turnOpen(v) && me.cards[cat] && !me.cards[cat].rev && (!v.turn.needProf || cat === "profession")); };
 
   function choice(app) {
     const v = app.view, ui = app.ui, me = v && v.players && meOf(v);
     if (!me || v.paused) return null;
     const inside = v.players.filter((p) => !p.out).map((p) => p.id);
     const make = (kind, cands, marked, more) => Object.assign({ kind, cands, marked: cands.includes(marked) ? marked : null }, more);
+    if (eventWants(v) === "person") return make("event", v.event.cands.filter((id) => inside.includes(id)), ui.mark);
     if (v.phase === "revenge" && v.revenge && v.revenge.pid === v.you) return make("revenge", inside.filter((id) => id !== v.you), ui.mark);
     if (v.phase === "vote" && v.vote && !me.out && !v.effects.muted.includes(me.id)) return make("vote", v.vote.candidates.filter((id) => id !== v.you), ui.mark);
     if (ui.play && root.BUNKER_UI.canPlay(v)) {
@@ -175,9 +183,10 @@
 
   /* ---------- during the vote: your own number, how to change your vote, the last seconds ---------- */
   function voteLines(v) {
-    if (v.phase !== "vote" || !v.vote || !v.vote.counts) return "";
-    const n = v.vote.counts[v.you], me = meOf(v);
+    if (v.phase !== "vote" || !v.vote) return "";
+    const n = v.vote.counts ? v.vote.counts[v.you] : undefined, me = meOf(v);
     return `${me.out || n === undefined ? "" : `<p class="votes-you" data-k="votes-you"><span>${esc(t("votesAgainstYou"))}</span><b>${n}</b></p>`}
+      ${v.effects.secret ? `<p class="vote-hint" data-k="vote-secret">${esc(t("secretVote"))}</p>` : ""}
       ${v.vote.closing ? `<p class="vote-end" data-k="vote-end">${esc(t("voteCloses"))} <span data-timer class="inline-timer"></span></p>` : ""}
       ${v.vote.mine && !v.paused ? `<p class="vote-hint" data-k="vote-hint">${esc(t("voteChange"))}</p>` : ""}`;
   }
@@ -196,9 +205,10 @@
     if (w && w.kind === "card" && w.pid !== v.you) text = t("waitCardFor", { name: nameOf(v, w.pid) });
     else if (missing(v).length && !(v.vote.candidates.includes(v.you) && !v.vote.mine && !meOf(v).out)) text = t("stillVoting", { names: I.names(missing(v).map((id) => nameOf(v, id))) });
     else if (w && w.kind === "cards") text = t("waitCards");
+    else if (w && w.kind === "read") text = t("eventRead");
     return text ? `<p class="host-note" data-k="host-note">${esc(text)}</p>` : "";
   }
-  const canSkip = (v) => !(v.hostWait && v.hostWait.kind === "card"); // timers on: no skipping over a card that is still to be chosen
+  const canSkip = (v) => !(v.hostWait && ["card", "event"].includes(v.hostWait.kind)); // timers on: no skipping over a card that is still to be chosen
   const turnLeft = (v) => (v.turn.required > 1 ? t("turnLeft", { i: v.turn.count + 1, n: v.turn.required }) : "");
 
   // At the 3D table half the name tags can be outside the picture, so the numbers are repeated here.
@@ -206,6 +216,16 @@
     if (v.phase !== "vote" || !v.vote || !v.vote.counts) return "";
     const rows = Object.entries(v.vote.counts).filter(([id, n]) => n && id !== v.you).sort((a, b) => b[1] - a[1]);
     return rows.length ? `<ul class="vote-nums" data-k="vote-nums" aria-label="${esc(t("tallyTitle"))}">${rows.map(([id, n]) => `<li><span>${esc(nameOf(v, id))}</span><b>${n}</b></li>`).join("")}</ul>` : "";
+  }
+
+  /* ---------- an event: what you can do about it ---------- */
+  function eventPlate(v) {
+    const e = v.event, want = eventWants(v), me = meOf(v);
+    if (e.stage !== "ask") return { text: "", btns: "", hold: false };
+    if (want === "card") return { text: t("eventChooseCard"), btns: "", hold: true };
+    if (e.pid) return { text: t("eventChoosing", { name: nameOf(v, e.pid) }), btns: "", hold: false };
+    const cats = want ? E.helpCats(me, E.cardDef("event", e.id).tag) : [];
+    return { text: t(!want ? "eventHelp" : cats.length ? "eventCan" : "eventCant"), btns: cats.slice(0, 3).map((c) => btn("eventHelp", I.value(c, me.cards[c], { capacity: v.capacity }), "pl-go", { cat: c })).join(""), hold: false };
   }
 
   /* ---------- the status plate ---------- */
@@ -222,7 +242,13 @@
       } else if (ch.cats && !ch.cat) text = t("chooseTheirCard", { name: N(ch.marked) });
       else { text = t("playOn", { card, name: ch.marked === v.you ? t("youBadge") : N(ch.marked) }) + (ch.cat ? ": " + t("cat_" + ch.cat) : ""); btns += btn("confirm", t("playCard"), "pl-go"); }
       btns += btn("stopPlay", t("cancel"));
-    } else if (ch && ch.marked) {
+    } else if (ch && ch.kind === "event") {
+      const safe = E.cardDef("event", v.event.id).kind === "shield";
+      hold = true;
+      text = ch.marked ? t(safe ? "eventSafeFor" : "eventOpenFor", { name: N(ch.marked) }) : t("eventChooseWho");
+      if (ch.marked) btns = btn("confirm", t(safe ? "eventSafeDo" : "eventOpenDo"), "pl-go") + btn("unmark", t("cancel"));
+    } else if (v.phase === "event" && v.event) ({ text, btns, hold } = eventPlate(v));
+    else if (ch && ch.marked) {
       hold = true;
       text = t(ch.kind === "vote" ? "voteFor" : "revengeFor", { name: N(ch.marked) });
       btns = btn("confirm", t(ch.kind === "vote" ? "castVote" : "revengeDo"), "pl-stop") + btn("unmark", t("cancel"));
@@ -281,9 +307,11 @@
     if (app.scene) return F.scene(app);
     if (app.view.phase === "end") return top(app, parts) + (app.fin && app.fin.step ? F.ending(app, app.ui.tab === "table" ? hand(app, null) : "") : `<main class="g3" id="main"></main>`);
     const v = app.view, ui = app.ui, tab = ui.tab, ch = choice(app), done = v.phase === "result" && v.result, see = !done && ui.see, look = !done && ui.look ? L.close(app, bigCard) : "";
+    const event = v.phase === "event" && v.event ? L.eventCard(app) : "";
     const over = tab === "table" ? L.cloth(app) : tab === "news" ? L.telegram(v) : tab === "bunker" ? L.plan(app) : "";
-    const dock = done ? verdict(app) : see ? L.person(app) : tab === "table" ? hand(app, null) : app.out ? F.hatch(app, plate(app, ch)) : plate(app, ch) + hand(app, ch);
-    return `${top(app, parts)}<main class="g3 ${tab ? "has-over has-" + tab : ""} ${see ? "has-see" : ""} ${look ? "has-look" : ""} ${ui.lift && !done ? "has-lift" : ""} ${ch && (ch.marked || ch.kind === "play") ? "is-aiming" : ""}" id="main">
+    const dock = done ? verdict(app) : see ? L.person(app) : tab === "table" ? hand(app, null) : event ? plate(app, ch) + (eventWants(v) === "card" ? hand(app, null) : "") : app.out ? F.hatch(app, plate(app, ch)) : plate(app, ch) + hand(app, ch);
+    return `${top(app, parts)}<main class="g3 ${tab ? "has-over has-" + tab : ""} ${see ? "has-see" : ""} ${look ? "has-look" : ""} ${ui.lift && !done ? "has-lift" : ""} ${ch && (ch.marked || ch.kind === "play") ? "is-aiming" : ""} ${event ? "has-event" : ""}" id="main">
+      ${event}
       ${ui.found && !tab && !look && !ui.lift && !ui.menu && !done && !(ch && ch.marked) ? L.found(app) : ""}
       <div class="dock ${done ? "is-verdict" : ""}" data-k="${done ? "verdict" : see ? "see" : "dock"}">${dock}</div>
       ${over}${done ? "" : lifted(app)}${look}
@@ -296,5 +324,5 @@
     return C.card(a ? { cat: "action", label: t("cat_action"), text: a.name } : { cat: x.cat, label: x.label, text: x.value });
   }
 
-  root.BUNKER_HUD = { voteLines, hostLabel, hostNote, canSkip, turnLeft, ICON, bigCard, render, choice, fit, canReveal, ghost };
+  root.BUNKER_HUD = { eventWants, eventPlate, voteLines, hostLabel, hostNote, canSkip, turnLeft, ICON, bigCard, render, choice, fit, canReveal, ghost };
 })(window);

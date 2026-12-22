@@ -250,3 +250,54 @@ body.is-glass:has(.g3.has-over:not(.has-table)) .toasts { bottom: 14px; }
   .theirs-cards .sc, .deal .sc, .sc.is-stack, .cloth, .tele, .plan, .found, .ink.is-new, .is-hit { animation: none; }
   .sc-in, .tool-knob { transition: none; }
 }
+
+/* ---------- an event: a black marble card laid on the table before the reveals, the cards it opened below it (also on the flat screen) ---------- */
+.ev { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+body.is-glass .ev { flex: 1 1 0; min-height: 0; justify-content: safe center; padding: 6px 12px 12px; overflow-y: auto; scrollbar-width: none; pointer-events: auto; perspective: 1200px; }
+.ev-card {
+  position: relative; flex: none; display: flex; flex-direction: column; width: min(372px, 100%); padding: 17px 16px 16px; color: #fff; text-align: left; border-radius: 5px; outline: 1.6px solid #d6dde7; outline-offset: -8px;
+  background: radial-gradient(130% 80% at 50% 0%, rgba(255, 255, 255, .16), transparent 52%), linear-gradient(transparent 30%, rgba(0, 0, 0, .6)), var(--engrave), linear-gradient(#1d2027, #08090c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28), inset 0 0 50px rgba(0, 0, 0, .5), 0 26px 60px rgba(0, 0, 0, .8), 0 3px 8px rgba(0, 0, 0, .5);
+  animation: evLand 520ms cubic-bezier(.3, .8, .3, 1.02) backwards;
+}
+@keyframes evLand { from { transform: translateY(-34%) rotateX(38deg) rotate(-7deg) scale(1.28); opacity: 0; } 72% { transform: rotate(.6deg) scale(.985); opacity: 1; } }
+.ev-card header { display: flex; align-items: stretch; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.ev-card header b { padding: 7px 14px 4px; font: 700 22px/1 var(--ft); background: var(--band); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.ev-card header span { align-self: center; padding: 4px 4px 0 0; font: 600 15px/1.1 var(--f); color: var(--soft); }
+.ev-card .tele-pic { flex: 0 1 auto; height: clamp(84px, 21vh, 190px); min-height: 0; }
+.ev-sheet { margin-top: 8px; padding: 14px 15px 11px; color: var(--ink); background: var(--fibre), radial-gradient(120% 120% at 50% 30%, transparent 45%, rgba(20, 24, 32, .2)), linear-gradient(#f6f3ef, #ddd9d8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 0 0 2px rgba(18, 21, 27, .35); }
+.ev-sheet h2 { margin: 0 0 6px; font: 700 25px/1.1 var(--ft); text-wrap: balance; }
+.ev-sheet p { font: 600 16.5px/1.3 var(--f); text-wrap: pretty; }
+.ev-sheet .ev-rule { margin-top: 8px; padding-top: 9px; font-weight: 700; color: var(--mark); border-top: 1px solid rgba(18, 21, 27, .25); }
+/* many cards were opened: they matter more than the picture */
+.ev.is-slim .tele-pic { display: none; } .ev.is-slim .ev-card { width: min(470px, 100%); }
+.ev.is-short .tele-pic { height: clamp(48px, 21vh - 98px, 84px); }
+.ev-cards { flex: none; display: grid; grid-template-columns: repeat(var(--cols), var(--sw)); justify-content: center; gap: 8px; }
+.ev-cards .sc { animation: dealt 260ms cubic-bezier(.2, .9, .3, 1.08) calc(380ms + var(--i) * 45ms) backwards; }
+.ev-cards.is-low .sc { height: var(--sh); }
+.ev-room { flex: none; width: min(372px, 100%); }
+.ev-room .room { display: flex; align-items: center; gap: 12px; padding: 12px 16px 9px; font: 700 18px/1.18 var(--f); text-align: left; color: #eef2f7; border: 1.25px solid #dfe6f0; background: linear-gradient(140deg, #1b1f26, #0b0d11); }
+.ev-room svg { flex: none; width: 30px; height: 30px; }
+.ev.is-still .ev-card, .ev.is-still .sc { animation: none; }
+.g3.has-event .hc-act, body:has(.g3.has-event) .stage-hint { display: none; }
+/* below the card only the line and the buttons: no hand unless you have to open a card yourself */
+.g3.has-event .dock { display: block; padding: 0; width: 100%; }
+.g3.has-event .status, .g3.has-event:has(.hand.has-act) .status { justify-content: center; max-width: 560px; min-height: 0; margin: 0 auto; padding: 0 14px max(14px, env(safe-area-inset-bottom)); }
+.g3.has-event:has(.hand) .status { padding-bottom: 14px; }
+.g3.has-event .status-main { text-align: center; } .g3.has-event .status-main:empty { display: none; }
+.g3.has-event .host-note { text-align: center; }
+.g3.has-event .status-actions .pl-go { flex: 1 1 100%; height: auto; padding-block: 9px 6px; line-height: 1.15; }
+.g3.has-event .picks { position: static; clip-path: none; display: flex; flex: 1 1 100%; flex-wrap: wrap; justify-content: center; gap: 8px; width: auto; height: auto; overflow: visible; }
+.g3.has-event .picks .pl { flex: 1 1 auto; min-width: 28%; max-width: 100%; }
+.g3.has-event:is(.has-over, .has-see, .has-look) .ev { visibility: hidden; }
+.room.is-gone, .feature.is-gone { opacity: .62; } .room.is-gone p, .feature.is-gone { text-decoration: line-through; text-decoration-color: #ff4b52; } .is-gone b { display: inline-block; text-decoration: none; color: #ff8a90; }
+.overlay.is-event .overlay-inner { gap: 14px; } .overlay.is-event .choice-list { width: min(420px, 100%); }
+@media (max-width: 1023px) and (max-height: 720px) {
+  .ev { gap: 9px; } .ev-card { padding: 14px 13px 13px; } .ev-card header { margin-bottom: 8px; } .ev-card header b { font-size: 19px; } .ev-sheet { padding: 11px 13px 8px; } .ev-sheet h2 { font-size: 22px; } .ev-sheet p { font-size: 15.5px; line-height: 1.26; }
+}
+@media (min-width: 1024px) {
+  .ev-card { width: 420px; } .ev-card .tele-pic { height: clamp(120px, 26vh, 250px); } .ev-sheet h2 { font-size: 28px; } .ev-sheet p { font-size: 18px; }
+  .ev.is-slim .ev-card { width: 560px; }
+  .g3.has-event .hand { width: fit-content; margin: 0 auto; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ev-card, .ev-cards .sc { animation: none; } }

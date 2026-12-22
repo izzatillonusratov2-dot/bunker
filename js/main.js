@@ -82,7 +82,7 @@
     document.body.classList.toggle("is-glass", app.door || app.in3d); document.body.classList.toggle("is-flat", !(app.door || app.in3d));
     document.body.classList.toggle("is-outside", app.in3d && app.out);
     if (key === lastKey && (app.door ? el.querySelector(".door-top") : app.in3d && el.querySelector(".g3"))) { const box = document.createElement("div"); box.innerHTML = html; morph(el, box, true); } else el.innerHTML = html;
-    if (app.in3d) root.BUNKER_HUD.fit(el);
+    if (app.in3d || el.querySelector(".ev-cards")) root.BUNKER_HUD.fit(el);
     if (landingInput) { setVal("name", landingInput.name); setVal("code", landingInput.code); }
     el.querySelectorAll("[data-scroll]").forEach((n) => { const at = scroll[n.dataset.scroll]; if (at) { n.scrollLeft = at[0]; n.scrollTop = at[1]; } });
     if (key === lastKey) root.scrollTo(0, winY);
@@ -533,15 +533,17 @@
     if (prev && prev.phase === "lobby") { ui.menu = ui.set = ui.rulesOpen = false; ui.mark = null; }
     if (v.phase === "end" && prev && prev.phase === "end") return;
     if (!v.players || v.phase === "end") { ui.tab = ui.lift = ui.turned = ui.play = ui.mark = ui.see = ui.look = ui.found = null; ui.menu = false; return; }
-    if (!prev || prev.phase !== v.phase || prev.round !== v.round) { ui.mark = null; if (["vote", "result", "revenge"].includes(v.phase)) ui.lift = ui.turned = ui.see = ui.look = ui.tab = null; }
+    if (!prev || prev.phase !== v.phase || prev.round !== v.round) { ui.mark = null; if (["event", "vote", "result", "revenge"].includes(v.phase)) ui.lift = ui.turned = ui.see = ui.look = ui.tab = null; }
     // your turn: everything you were reading makes room for your hand
     if (prev && v.turn && v.turn.pid === v.you && !(prev.turn && prev.turn.pid === v.you)) ui.see = ui.look = ui.tab = null;
     if (ui.look) { const p = v.players.find((x) => x.id === ui.look.id), c = p && root.BUNKER_LOOK.cardsOf(v, p).find((x) => x.key === ui.look.cat); if (!c || !c.shown) ui.look = null; } // the card changed hands
     if (ui.play && !UI.canPlay(v)) ui.play = null;
   }
-  let backTimer = null, foundTimer = null;
+  let backTimer = null, foundTimer = null, later = null;
+  // the room inspected at the start of a round; while an event lies on the table it waits
+  function roomFound(id, quiet) { app.ui.found = id; clearTimeout(foundTimer); foundTimer = setTimeout(() => { app.ui.found = null; render(); }, 6000); if (!quiet) Snd.flip(); }
   // somebody else's card goes up in front of everybody; only what is open to all, never during a vote or a verdict
-  const QUIET = ["vote", "result", "revenge", "end"];
+  const QUIET = ["event", "vote", "result", "revenge", "end"];
   function opened(pid, cat) {
     const v = app.view, p = v.players.find((x) => x.id === pid), card = p && p.cards[cat];
     if (!card || !card.rev || app.scene || QUIET.includes(v.phase)) return;
@@ -549,6 +551,7 @@
   }
   function events(list, prev, first) {
     const v = app.view;
+    if (later && v.phase !== "event") { const id = later; later = null; if (v.phase === "reveal") { if (t3.state === "loading" || t3.state === "on") roomFound(id); else toast(t("featureFound", { feature: I.card("feature", id, { capacity: v.capacity }) })); } }
     const me = v.you;
     const N = (id) => UI.nameOf(v, id);
     list.forEach((e) => {
@@ -560,16 +563,20 @@
             clearTimeout(backTimer);
             backTimer = setTimeout(() => { if (app.ui.turned === e.cat) { app.ui.lift = app.ui.turned = null; render(); } }, 2300);
           }
-          Snd.flip(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 430);
-          if (e.pid !== me) opened(e.pid, e.cat);
+          if (v.phase !== "event") { Snd.flip(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 430); }
+          if (e.pid !== me && e.why !== "event") opened(e.pid, e.cat); // an event shows the cards it opens itself
           break;
         case "feature":
           app.anim.add("f:" + e.id);
           if (v.phase === "end") break;
-          if (app.scene) { whenSeen(() => { app.ui.found = e.id; clearTimeout(foundTimer); foundTimer = setTimeout(() => { app.ui.found = null; render(); }, 6000); Snd.flip(); }); break; }
-          if (t3.state === "loading" || t3.state === "on") { app.ui.found = e.id; clearTimeout(foundTimer); foundTimer = setTimeout(() => { app.ui.found = null; render(); }, 6000); if (!first) Snd.flip(); }
-          else if (v.round > 1 || e.why) toast(t("featureFound", { feature: I.card("feature", e.id, { capacity: v.capacity }) }));
+          if (e.why === "event") break;                        // it lies on the table with the event
+          if (v.phase === "event") { later = e.id; break; }
+          if (app.scene) { whenSeen(() => roomFound(e.id)); break; }
+          if (t3.state === "loading" || t3.state === "on") roomFound(e.id, first);
+          else if (v.round > 1) toast(t("featureFound", { feature: I.card("feature", e.id, { capacity: v.capacity }) }));
           break;
+        case "eventStart": app.anim.add("event"); whenSeen(() => { Snd.flip(); setTimeout(() => Snd.stamp(true), reduced ? 0 : 260); vibrate(60); }); break;
+        case "event": if (v.phase === "event" && !list.some((x) => x.t === "eventStart")) { Snd.flip(); setTimeout(() => Snd.stamp(false), reduced ? 0 : 300); } break;
         case "cardPlayed":
           if (e.target && e.target !== me && (root.BUNKER_ENGINE.cardDef("action", e.card).fx || {}).type === "cure") opened(e.target, "health");
           toast(t("cardPlayed", { name: N(e.pid), card: I.action(e.card).name }), "is-card", 5000);
@@ -766,7 +773,7 @@
     },
     setting(d) {
       const s = Object.assign({}, app.view.settings);
-      if (d.k === "actions" || d.k === "timers") s[d.k] = d.v === "true"; else s[d.k] = Number(d.v);
+      if (["actions", "events", "timers"].includes(d.k)) s[d.k] = d.v === "true"; else s[d.k] = Number(d.v);
       send({ type: "settings", settings: s });
     },
     addBot() { send({ type: "addBot" }); },
@@ -841,9 +848,11 @@
     confirm() {
       const c = root.BUNKER_HUD.choice(app); if (!c || !c.marked) return;
       app.ui.mark = app.ui.play = null;
-      send(c.kind === "vote" ? { type: "vote", target: c.marked } : c.kind === "revenge" ? { type: "revengePick", target: c.marked } : { type: "play", target: c.marked, cat: c.cat || undefined });
+      send(c.kind === "event" ? { type: "event", target: c.marked } : c.kind === "vote" ? { type: "vote", target: c.marked } : c.kind === "revenge" ? { type: "revengePick", target: c.marked } : { type: "play", target: c.marked, cat: c.cat || undefined });
       render();
     },
+    eventPick(d) { send({ type: "event", target: d.id }); },
+    eventHelp(d) { send({ type: "event", cat: d.cat }); },
     revengePick(d) { send({ type: "revengePick", target: d.id }); },
     hostSkip() { send({ type: "skip" }); },
     hostNext(d) { send({ type: d.intent }); },

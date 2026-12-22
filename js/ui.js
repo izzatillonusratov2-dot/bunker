@@ -96,7 +96,7 @@
 
   /* ---------- top bar ---------- */
   function phaseName(v) {
-    return { briefing: t("briefingTitle"), reveal: t("phaseReveal"), discuss: t("phaseDiscuss"), vote: t("phaseVote"), defense: t("phaseDefense"), result: t("phaseResult"), revenge: t("phaseResult"), end: t("finalTitle") }[v.phase] || "";
+    return { briefing: t("briefingTitle"), event: t("phaseEvent"), reveal: t("phaseReveal"), discuss: t("phaseDiscuss"), vote: t("phaseVote"), defense: t("phaseDefense"), result: t("phaseResult"), revenge: t("phaseResult"), end: t("finalTitle") }[v.phase] || "";
   }
   function topbar(app) {
     const v = app.view;
@@ -131,7 +131,7 @@
       </div>
       <ol class="features">
         ${v.features.map((f, i) => f
-          ? `<li class="feature is-open ${v._anim && v._anim.has("f:" + f.id) ? "feature-in" : ""}">${esc(I.card("feature", f.id, { capacity: v.capacity }))}</li>`
+          ? `<li class="feature is-open ${f.gone ? "is-gone" : ""} ${v._anim && v._anim.has("f:" + f.id) ? "feature-in" : ""}">${esc(I.card("feature", f.id, { capacity: v.capacity }))}${f.gone ? ` <b>${esc(t("roomLost"))}</b>` : ""}</li>`
           : `<li class="feature">${esc(t("featureHidden"))}</li>`).join("")}
       </ol>
     </aside>`;
@@ -148,6 +148,7 @@
           return esc(t("logReveal", { name: nameOf(v, e.pid), cat: t("cat_" + e.cat), value: c ? I.value(e.cat, c, { capacity: v.capacity }) : t("classified") }));
         }
         case "feature": return esc(t("featureFound", { feature: I.card("feature", e.id, { capacity: v.capacity }) }));
+        case "event": { const w = root.BUNKER_LOOK.eventWords(v, e); return esc(`${w.title}. ${w.line}`); }
         case "cardPlayed": return esc(t("cardPlayed", { name: nameOf(v, e.pid), card: I.action(e.card).name }));
         case "excluded": return esc(e.how === "kicked" ? t("logKicked", { name: nameOf(v, e.pid) }) : t("excludedLine", { name: nameOf(v, e.pid) }));
         case "tie": return esc(t("tie", { names: I.names(e.ids.map((id) => nameOf(v, id))) }));
@@ -361,6 +362,24 @@
     </div>`;
   }
 
+  // An event covers the flat screen: the card, then whatever you can do about it.
+  function eventOverlay(app) {
+    const v = app.view;
+    if (v.phase !== "event" || !v.event) return "";
+    const H = root.BUNKER_HUD, me = v.players.find((p) => p.id === v.you), want = H.eventWants(v), isHost = v.you === v.meta.hostId, p = H.eventPlate(v), timed = v.settings.timers;
+    const choice = (act, key, id, label) => `<button type="button" class="btn btn-wide" data-act="${act}" data-${key}="${esc(id)}">${esc(label)}</button>`;
+    let list = "", text = p.text;
+    if (want === "card") list = CAT_ORDER.filter((c) => !me.cards[c].rev).map((c) => choice("reveal", "cat", c, `${t("cat_" + c)}: ${I.value(c, me.cards[c], { capacity: v.capacity })}`)).join("");
+    if (want === "person") { text = t("eventChooseWho"); list = v.event.cands.filter((id) => !v.players.find((x) => x.id === id).out).map((id) => choice("eventPick", "id", id, nameOf(v, id))).join(""); }
+    if (want === "help") list = E.helpCats(me, E.cardDef("event", v.event.id).tag).slice(0, 3).map((c) => choice("eventHelp", "cat", c, I.value(c, me.cards[c], { capacity: v.capacity }))).join("");
+    return `<div class="overlay is-event" data-scroll="event" role="dialog" aria-modal="true" aria-labelledby="ev-h">
+      <div class="overlay-inner">${root.BUNKER_LOOK.eventCard(app, true)}
+        ${text ? `<p class="status-main">${esc(text)}</p>` : ""}${timed ? `<p class="result-sub"><span data-timer class="inline-timer"></span></p>` : ""}
+        ${list ? `<div class="choice-list ${want === "person" ? "choice-grid" : ""}">${list}</div>` : ""}
+        ${isHost ? H.hostNote(v) + (timed ? `<div class="host-ctl overlay-ctl" role="group" aria-label="${esc(t("hostBadge"))}">${H.canSkip(v) ? `<button type="button" class="btn btn-small" data-act="hostSkip">${esc(t("skip"))}</button>` : ""}<button type="button" class="btn btn-small" data-act="${v.paused ? "hostResume" : "hostPause"}">${esc(t(v.paused ? "resume" : "pause"))}</button></div>` : hostNextButton(v).replace('class="host-ctl"', 'class="host-ctl overlay-ctl"')) : ""}
+      </div></div>`;
+  }
+
   function revengeOverlay(app) {
     const v = app.view;
     if (v.phase !== "revenge" || !v.revenge || v.revenge.pid !== v.you) return "";
@@ -378,7 +397,8 @@
   function canPlay(v) {
     const me = v.players.find((p) => p.id === v.you);
     if (!me || me.out || !me.action || me.action.used || v.paused || !v.settings.actions) return false;
-    const when = E.cardDef("action", me.action.id).when;
+    const when = E.cardDef("action", me.action.id).when, fx = E.cardDef("action", me.action.id).fx.type;
+    if ((fx === "immunity" && v.effects.immune.includes(v.you)) || (fx === "doubleVote" && v.effects.double.includes(v.you))) return false; // an event gave you the same: keep it
     return (when === "anytime" && (v.phase === "reveal" || v.phase === "discuss")) ||
       (when === "beforeVote" && v.phase === "discuss" && (v.sched[v.round - 1] - v.done) > 0) ||
       (when === "afterVote" && v.phase === "result");
@@ -434,7 +454,7 @@
       <div class="col col-left">${bunkerPanel(Object.assign({}, v, { _anim: app.anim }), app.ui.drawer)}${logPanel(v)}</div>
       <div class="col col-mid">${statusPanel(app)}${table(app)}</div>
       <div class="col col-right">${dossier(app)}${v.you === v.meta.hostId ? `<p class="host-warning host-foot">${esc(t("hostWarning"))}</p>` : ""}</div>
-    </main>${resultOverlay(app)}${revengeOverlay(app)}${actionSheet(app)}`;
+    </main>${eventOverlay(app)}${resultOverlay(app)}${revengeOverlay(app)}${actionSheet(app)}`;
   }
 
   /* ---------- ending ---------- */

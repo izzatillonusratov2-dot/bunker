@@ -21,7 +21,7 @@
       local: !!opts.local,
       hostId: null,
       players: [], // {id, name, token, online, bot, lastSeen}
-      settings: { timers: false, turnTime: 60, discussTime: 120, actions: true },
+      settings: { timers: false, turnTime: 60, discussTime: 120, actions: true, events: true },
       game: null,
       rngState: null,
       conns: new Map(), // connId -> playerId
@@ -138,6 +138,7 @@
           if ([30, 45, 60, 90, 120].includes(s.turnTime)) H.settings.turnTime = s.turnTime;
           if ([60, 90, 120, 180, 240].includes(s.discussTime)) H.settings.discussTime = s.discussTime;
           if (typeof s.actions === "boolean") H.settings.actions = s.actions;
+          if (typeof s.events === "boolean") H.settings.events = s.events;
           if (typeof s.timers === "boolean") H.settings.timers = s.timers;
           broadcast();
           return;
@@ -194,7 +195,7 @@
           return;
         }
         case "nextPlayer": case "startDiscussion": case "openCard": case "startVote": case "closeVote":
-        case "nextRound": case "endDefense": case "closeResult": {
+        case "nextRound": case "endDefense": case "closeResult": case "closeEvent": {
           if (!isHost) return;
           applyGame({ type: intent.type, pid });
           return;

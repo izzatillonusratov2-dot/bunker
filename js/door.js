@@ -54,7 +54,7 @@
       ? `<div class="set-pick" role="radiogroup" aria-label="${esc(t(label))}"><span>${esc(t(label))}</span><div>${list.map((o) => `<button type="button" class="pl pl-s" role="radio" aria-checked="${o === cur}" aria-label="${esc(t("seconds", { n: o }))}" data-act="setting" data-k="${key}" data-v="${o}">${o}</button>`).join("")}</div></div>`
       : `<p class="menu-row set-row"><span>${esc(t(label))}</span><b>${esc(t("seconds", { n: cur }))}</b></p>`;
     return `<div class="menu plate door-set" id="door-set" role="dialog" aria-label="${esc(t("settings"))}"><p class="menu-round"><b>${esc(t("settings"))}</b></p>
-      ${onOff("actions", !!st.actions, t("actionsOn"))}${onOff("timers", !!st.timers, t("timersOn"))}
+      ${onOff("actions", !!st.actions, t("actionsOn"))}${onOff("events", !!st.events, t("eventsOn"))}${onOff("timers", !!st.timers, t("timersOn"))}
       ${st.timers ? pick("turnTime", [30, 45, 60, 90, 120], st.turnTime, "turnTime") + pick("discussTime", [60, 90, 120, 180, 240], st.discussTime, "discussTime") : ""}
       ${host ? "" : `<p class="menu-host">${esc(t("hostSets"))}</p>`}</div>`;
   }

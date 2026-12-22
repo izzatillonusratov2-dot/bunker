@@ -32,6 +32,20 @@
     }
     if (v.paused) return null;
 
+    // events: a bot that has to choose does so; one with a card that helps leaves the first moments to the people
+    if (v.phase === "event") {
+      const e = v.event, def = e && E.cardDef("event", e.id);
+      if (!e || e.stage !== "ask") return null;
+      if (def.kind === "solve") {
+        const cats = E.helpCats(self, def.tag);
+        return cats.length ? { delay: rnd(9000, 14000), intent: { type: "event", cat: cats.find((c) => self.cards[c].rev) || pick(cats) } } : null;
+      }
+      if (e.pid !== me) return null;
+      if (def.kind === "one") return { delay: rnd(2500, 4500), intent: { type: "event", cat: pick(E.CATS.filter((c) => self.cards[c] && !self.cards[c].rev)) } };
+      const cands = (e.cands || []).filter((id) => others.some((p) => p.id === id));
+      return cands.length ? { delay: rnd(2500, 4500), intent: { type: "event", target: pick(cands) } } : null;
+    }
+
     // occasionally play a special card
     const a = self.action;
     if (a && !a.used && v.settings.actions && Math.random() < 0.25) {

@@ -55,7 +55,7 @@
     const inner = `<span class="sc-in"><span class="sc-top">${PIC[x.cat]}<b>${esc(head)}</b></span>${x.shown
       ? `<span class="sc-body"><span class="sc-pic"></span><span class="sc-txt" data-sfit="${esc(x.value)}"><span>${esc(m[1])}${m[2] ? `<small> ${esc(m[2])}</small>` : ""}</span></span></span>`
       : `<span class="sc-wheel">${PIC.wheel}</span>`}</span>${marks}${o.more || ""}`;
-    return x.shown
+    return x.shown && !o.still
       ? `<button type="button" class="${cls}" data-k="sc-${o.id}-${x.key}" data-act="look" data-id="${esc(o.id)}" data-cat="${x.key}" style="--i:${o.i}" aria-label="${esc(aria)}">${inner}</button>`
       : `<div class="${cls}" data-k="sc-${o.id}-${x.key}" style="--i:${o.i}" role="img" aria-label="${esc(aria)}">${inner}</div>`;
   }
@@ -137,6 +137,37 @@
     </article></div>`;
   }
 
+  /* ---------- an event: a black card on the table for everybody, and below it the cards it has opened ---------- */
+  /** The words of an event in the view or in the log. line: what happens, or what came of it. */
+  function eventWords(v, x) {
+    const n = (id) => (id ? nameOf(v, id) : ""), who = { name: n(x.pid), target: n(x.target) }, w = I.event(x.id, who), kind = (E.cardDef("event", x.id) || {}).kind, cat = x.cat ? t("cat_" + x.cat) : "";
+    const beds = x.beds ? " " + t("eventBeds", { n: x.beds }) : "";
+    let line = w.rule + beds;
+    if (kind === "one" && x.res) line = t("eventOpened", { name: who.name, cat });
+    if (x.res === "picked") line = t("eventPicked", { name: who.name, target: who.target, cat });
+    if (x.res === "shield") line = t("eventShield", who);
+    if (x.res === "helped") line = t("eventHelped", who);
+    if (x.res === "nobody") line = t("eventNobody") + (x.then === "all" ? " " + t("eventLostAll", { cat }) : x.then === "roomLost" ? " " + t("eventLostRoom", { room: I.card("feature", x.room, { capacity: v.capacity }) }) : x.then === "secret" ? " " + t("eventLostSecret") : beds);
+    return { title: w.title, text: w.text, line };
+  }
+  /** still: on the flat screen, which is drawn anew each time, the card lands only once and the small ones cannot be lifted. */
+  function eventCard(app, still) {
+    const v = app.view, e = v.event, w = eventWords(v, e), def = E.cardDef("event", e.id), list = e.opened.filter((o) => { const p = byId(v, o.pid); return p && p.cards[o.cat] && p.cards[o.cat].rev; }), n = list.length;
+    const W = Math.min(root.innerWidth - 24, 720), H = root.innerHeight, most = root.innerWidth >= 1024 ? 132 : 112;
+    let best = { w: 0, c: 1 };
+    for (let c = 1; c <= 6; c++) { const r = Math.ceil(n / c), sw = Math.min(most, (W - (c - 1) * 8) / c, ((H * (n > 4 ? (H < 780 ? .42 : .46) : .26) - (r - 1) * 8) / r) * 63 / 88); if (sw > best.w + .5) best = { w: sw, c }; }
+    let low = 0; // many cards on a narrow phone: three wide ones in a row, so that the words have room
+    if (n > 4 && best.w < 100) { const r = Math.ceil(n / 3); low = Math.min(140, (H * (H < 780 ? .42 : .46) - (r - 1) * 8) / r); best = { w: (W - 16) / 3, c: 3 }; }
+    const cards = list.map((o, i) => { const p = byId(v, o.pid); return small(v, { x: cardsOf(v, p).find((x) => x.key === o.cat && x.shown) || Object.assign({ key: o.cat, cat: o.cat, label: t("cat_" + o.cat), open: true, shown: true, value: I.value(o.cat, p.cards[o.cat], { capacity: v.capacity }) }), i, id: o.pid, head: o.pid === v.you ? t("verdictYou") : nameOf(v, o.pid), plain: true, still }); }).join("");
+    const room = e.res === "roomFound" ? `<div class="ev-room"><div class="room is-found">${roomIcon(e.room)}<p>${esc(I.card("feature", e.room, { capacity: v.capacity }))}</p></div></div>` : "";
+    return `<section class="ev ${n > 2 ? "is-slim" : e.stage === "ask" && e.pid === v.you && (e.cands || []).length > 6 ? "is-short" : ""} ${still && !app.anim.has("event") ? "is-still" : ""}" data-k="ev-${e.id}" aria-labelledby="ev-h">
+      <article class="ev-card"><header><b>${esc(t("phaseEvent"))}</b><span>${esc(t("round", { r: v.round, total: v.totalRounds }))}</span></header>
+        ${picture(def.pic === "news" ? "news_" + v.catastrophe : def.pic)}
+        <div class="ev-sheet"><h2 id="ev-h">${esc(w.title)}</h2><p>${esc(w.text)}</p><p class="ev-rule" aria-live="polite">${esc(w.line)}</p></div></article>
+      ${n ? `<div class="ev-cards ${low ? "is-low" : ""}" style="--sw:${best.w.toFixed(1)}px;--sh:${low.toFixed(1)}px;--cols:${Math.min(best.c, n)}">${cards}</div>` : ""}${room}
+    </section>`;
+  }
+
   /* ---------- the plan of the bunker ---------- */
   const D = {
     can: `<ellipse ${S} cx="14" cy="6" rx="7" ry="2.6"/><path ${S} d="M7 6v15.5c0 1.5 3 2.6 7 2.6s7-1.1 7-2.6V6M7 11c1.5 1.5 12.5 1.5 14 0M7 18c1.5 1.5 12.5 1.5 14 0"/>`,
@@ -177,7 +208,7 @@
   const roomText = (v, id) => I.card("feature", id, { capacity: v.capacity });
   function plan(app) {
     const v = app.view, found = v.features.filter(Boolean).length, ins = v.players.filter((p) => !p.out).length;
-    const room = (f, i) => `<div class="room r${i} ${f ? "is-found" : ""} ${f && app.ui.found === f.id ? "is-fresh" : ""}">${f ? `${roomIcon(f.id)}<p>${esc(roomText(v, f.id))}</p>` : `<p>${esc(t("featureHidden"))}</p>`}</div>`;
+    const room = (f, i) => `<div class="room r${i} ${f ? "is-found" : ""} ${f && f.gone ? "is-gone" : ""} ${f && app.ui.found === f.id ? "is-fresh" : ""}">${f ? `${roomIcon(f.id)}<p>${esc(roomText(v, f.id))}${f.gone ? ` <b>${esc(t("roomLost"))}</b>` : ""}</p>` : `<p>${esc(t("featureHidden"))}</p>`}</div>`;
     return `<div class="over" data-k="plan" role="dialog" aria-labelledby="plan-h" data-act-bg="shut"><article class="plan">
       <div class="plan-map"><div class="hall" aria-hidden="true">${wheelDoor}</div>
         <div class="room r5 is-found is-beds"><div class="beds6" aria-hidden="true">${BED.repeat(v.capacity)}</div><p>${esc(t("beds", { n: v.capacity }))}</p></div>
@@ -194,6 +225,7 @@
       switch (e.t) {
         case "reveal": { const p = byId(v, e.pid), c = p && p.cards[e.cat]; return [PIC[e.cat], n(e.pid) + ": " + (c && c.rev ? I.value(e.cat, c, { capacity: v.capacity }) : t("cat_" + e.cat))]; }
         case "feature": return [roomIcon(e.id), roomText(v, e.id)];
+        case "event": { const w = eventWords(v, e); return [svg(`<path ${S} d="M5 4h18v20H5z"/><path ${S} d="M14 8.5v6.5M14 19v.4"/>`), `${w.title}. ${w.line}`]; }
         case "cardPlayed": return [PIC.action, `${n(e.pid)}: ${I.action(e.card).name}`];
         case "excluded": return ["", e.how === "kicked" ? t("logKicked", { name: n(e.pid) }) : t("excludedLine", { name: n(e.pid) }), "is-bad"];
         case "revenge": return ["", t("revengeLine", { name: n(e.pid), target: n(e.target) }), "is-bad"];
@@ -206,5 +238,5 @@
   }
 
   const needIcon = (need) => svg(D[BY[need]] || D.box);
-  root.BUNKER_LOOK = { needIcon, roomIcon, roomText, small, teleHead, picture, newsPicture, person, close, cloth, telegram, plan, found, log, seals, stampWords, cardsOf, others, tallyOf, names };
+  root.BUNKER_LOOK = { needIcon, roomIcon, roomText, small, teleHead, picture, newsPicture, person, close, cloth, telegram, eventWords, eventCard, plan, found, log, seals, stampWords, cardsOf, others, tallyOf, names };
 })(window);

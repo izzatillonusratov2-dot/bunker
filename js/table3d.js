@@ -323,6 +323,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
         if (s && s.g && !s.off) { s.g.hush(); s.g.feel("angry", 4); setTimeout(() => move(s, "accuse", .15), 300); }      // the one who has to go protests
       }
       if (e.t === "excluded") { shock(e.pid); }
+      if (e.t === "eventStart") shock();
       if (e.t === "react" && e.on) { if (e.kind === "liability") accuse(e.by, e.target); else { const s = seatOf(e.target); if (s && s.g && !(s.hold > clock)) s.g.feel("warm", 2); } }
       // the log does not say against whom a card was played, so only a card that opens somebody's papers for all (it names a category) points at them
       if (e.t === "cardPlayed") { if (e.cat && e.target !== e.pid) accuse(e.pid, e.target); else seatOf(e.pid)?.g?.feel("smug", 3); }
@@ -424,17 +425,19 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
 
   /* ---------- name tags ---------- */
   const text = (tag, cls, s) => { const n = document.createElement("span"); n.className = cls; n.textContent = s; tag.append(n); };
+  const safe = (s) => view.phase === "vote" && !s.out && view.effects.immune.includes(s.pid); // a vote against them is a vote for nothing
   function marks() {
     hint.textContent = I.t("tableHint");
     for (const s of seats) {
       const p = view.players.find((x) => x.id === s.pid), r = view.meta.roster.find((x) => x.id === s.pid), voted = view.phase === "vote" && view.vote && view.vote.voted.includes(s.pid), count = view.phase === "vote" && view.vote && view.vote.counts ? view.vote.counts[s.pid] : undefined;
-      const key = [r ? r.name : p.name, s.out, s.off, s.pid === active, voted, picking && picking.cands.includes(s.pid), picking && picking.marked === s.pid, seen === s.pid, count, I.lang].join("/");
+      const key = [r ? r.name : p.name, s.out, s.off, s.pid === active, voted, safe(s), picking && picking.cands.includes(s.pid), picking && picking.marked === s.pid, seen === s.pid, count, I.lang].join("/");
       if (key === s.key) continue;
       s.key = key; s.tag.textContent = "";
       s.tag.className = "tag3" + (s.out ? " is-out" : s.pid === active ? " is-turn" : "") + (s.off ? " is-off" : "") + (voted ? " has-voted" : "") + (picking && !s.out && picking.cands.includes(s.pid) ? " can-pick" : "") + (picking && picking.marked === s.pid ? " is-marked" : "") + (seen === s.pid ? " is-seen" : "");
       text(s.tag, "tag3-name", r ? r.name : p.name);
       if (s.out) text(s.tag, "tag3-stamp", I.t("stampRejected"));
       if (s.off) text(s.tag, "tag3-note", I.t("offlineBadge"));
+      if (safe(s)) text(s.tag, "tag3-note", I.t("immuneBadge"));
       if (voted && !s.out) text(s.tag, "tag3-tick", "");
       if (count !== undefined && !s.out) text(s.tag, "votes-n", String(count));
       s.w = s.tag.offsetWidth; s.h = s.tag.offsetHeight;

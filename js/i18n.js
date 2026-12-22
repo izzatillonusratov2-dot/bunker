@@ -45,6 +45,11 @@
     if (!d) return { name: id, text: "" };
     return d[lang] || d.en;
   }
+  /** An event's words with the people in them. */
+  function event(id, vars) {
+    const d = E.cardDef("event", id), w = d ? d[lang] || d.en : { title: id, text: "", rule: "" };
+    return { title: w.title, text: fill(w.text, vars), rule: fill(w.rule, vars) };
+  }
   function catastrophe(id) {
     const d = E.cardDef("catastrophe", id);
     return d ? (d[lang] || d.en) : { title: id, text: "" };
@@ -64,5 +69,5 @@
     return list.slice(0, -1).join(", ") + " " + t("and") + " " + list[list.length - 1];
   }
 
-  root.BUNKER_I18N = { t, setLang, get lang() { return lang; }, card, action, catastrophe, bio, value, names, fill };
+  root.BUNKER_I18N = { t, setLang, get lang() { return lang; }, card, action, event, catastrophe, bio, value, names, fill };
 })(window);
