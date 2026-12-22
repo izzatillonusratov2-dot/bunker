@@ -18,9 +18,9 @@
     hall() { if (hall) return; hall = true; modules([...lib(), ...["js/entrance3d.js", ...["stage", "person", "stranger", "legs"].map((n) => `assets/chars3d/${n}.js`)].map(at)]); },
     table() {
       return table ??= (async () => {
-        modules(["js/table3d.js", "js/removal.js"].map(at));
+        modules(["js/table3d.js", "js/removal.js", "js/carving.js", "js/aquarium.js", "assets/chars3d/room.js"].map(at));
         const small = Math.min(root.screen.width, root.screen.height) < 700;      // the same rule as SMALL in stage.js
-        for (const f of ["assets/room/close-patch.webp", `assets/room/close-pano${small ? "-s" : ""}.webp`]) await fetch(at(f), { priority: "low" }).then((r) => r.arrayBuffer()).catch(() => {});
+        for (const f of ["assets/room/room.bin.gz", ...["belt", "things", "bare", "base"].map((n) => `assets/room/${n}${small ? "-s" : ""}.webp`)]) await fetch(at(f), { priority: "low" }).then((r) => r.arrayBuffer()).catch(() => {});
       })();
     }
   };

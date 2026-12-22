@@ -28,6 +28,7 @@
  */
 import * as THREE from "three";
 import { removal } from "./removal.js";
+import { carving } from "./carving.js";
 import { createStage, chair, steam as cloudPicture, TABLE_H } from "../assets/chars3d/stage.js";
 
 const V = THREE.Vector3;
@@ -48,7 +49,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   hint.className = "stage-hint";
   tags.append(hint);
 
-  const trap = removal(stage, { calm, tags });
+  const trap = removal(stage, { calm, tags }), brooks = carving(stage);
   let view = null, alive = true, dead = false, leaving = [], round = false;
   /** Out of the room. Somebody who may still take another person along sits there until they have chosen. */
   const isGone = (p) => !!p.out && !(view.phase === "revenge" && view.revenge && view.revenge.pid === p.id) && !leaving.includes(p.id);
@@ -553,6 +554,6 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     insets(i) { stage.inset = i; },
     retag() { for (const s of seats) s.key = null; if (view) marks(); },
     run: stage.run,
-    dispose() { alive = false; dead = true; trip++; trap.dispose(); stage.dispose(); el.removeEventListener("pointermove", point); tags.remove(); puff.dispose(); }
+    dispose() { alive = false; dead = true; trip++; trap.dispose(); brooks.dispose(); stage.dispose(); el.removeEventListener("pointermove", point); tags.remove(); puff.dispose(); }
   };
 }

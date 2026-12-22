@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Person } from "./person.js";
 import { stranger } from "./stranger.js";
+import { createRoom } from "./room.js";
 
 const V = THREE.Vector3, D = Math.PI / 180;
 export const TABLE_R = 1.2, TABLE_H = .76, EYE = 1.2, CAM_Z = TABLE_R + .48, SIT = -.374, SEAT = TABLE_R + .215, SEATS = 12, GAP = 360 / (SEATS + 1);
@@ -36,22 +37,23 @@ export function steam() {
 export async function createStage(box, { calm = false, busy: onBusy = () => {} } = {}) {
   const off = new AbortController();
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); renderer.setPixelRatio(Math.min(devicePixelRatio, quality().now.ratio)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; box.append(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .05, 200); camera.position.set(0, EYE, CAM_Z);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .05, 200); camera.position.set(0, EYE, CAM_Z); const HOME = camera.position.clone();
 
   const tl = new THREE.TextureLoader(), tex = async (u) => { const t = await tl.loadAsync(base + u); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-  let assets; try { assets = await Promise.all([tex(`../room/close-pano${SMALL ? "-s" : ""}.webp`), tex("../room/close-patch.webp"), ...["cast", "stranger"].map((n) => fetch(`${base}${n}.json`, { cache: "no-cache" }).then((r) => r.json()))]); } catch (e) { renderer.dispose(); renderer.domElement.remove(); throw e; }
-  const [pano, patch, JOBS, STRANGER] = assets, CAST = [...JOBS, STRANGER], byId = Object.fromEntries(CAST.map((c) => [c.id, c]));
+  const glow = { light: { value: 1 }, red: { value: 0 }, tint: { value: new V(1, 1, 1) } };      // shared by everything that is painted behind the people
+  let assets; try { assets = await Promise.all([createRoom(renderer, { base, tex, small: SMALL, home: HOME, light: glow }), ...["cast", "stranger"].map((n) => fetch(`${base}${n}.json`, { cache: "no-cache" }).then((r) => r.json()))]); } catch (e) { renderer.dispose(); renderer.domElement.remove(); throw e; }
+  const [walls, JOBS, STRANGER] = assets, CAST = [...JOBS, STRANGER], byId = Object.fromEntries(CAST.map((c) => [c.id, c])); renderer.autoClear = false;
 
-  // the room: one full panorama, with a sharper piece behind the seats opposite
-  const room = new THREE.Mesh(new THREE.SphereGeometry(100, 96, 48), new THREE.ShaderMaterial({
-    uniforms: { map: { value: pano }, hd: { value: patch }, light: { value: 1 }, red: { value: 0 }, tint: { value: new V(1, 1, 1) } }, side: THREE.BackSide, depthWrite: false, depthTest: false,
+  // the same room seen from the door, for people who stand outside: one panorama round the window, with a sharper piece in the middle
+  const round2 = new THREE.Mesh(new THREE.SphereGeometry(100, 96, 48), new THREE.ShaderMaterial({
+    uniforms: { map: { value: null }, hd: { value: null }, ...glow }, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: `uniform sampler2D map, hd; uniform float light, red; uniform vec3 tint; varying vec3 d; void main(){ vec3 n = normalize(d); float yaw = atan(n.x, -n.z), pit = asin(clamp(n.y, -1., 1.));
       vec4 c = texture2D(map, vec2(.5 + yaw / 6.28318530718, .5 + pit / 3.14159265359)); vec2 p = vec2(yaw / ${(70 * D).toFixed(6)}, pit / ${(50 * D).toFixed(6)}) + .5; vec2 e = smoothstep(vec2(0.), vec2(.03), p) * smoothstep(vec2(0.), vec2(.03), 1. - p);
       c = mix(c, texture2D(hd, clamp(p, 0., 1.)), e.x * e.y); c.rgb = mix(c.rgb, vec3(1.9, .07, .05) * dot(c.rgb, vec3(.35, .5, .15)), red); gl_FragColor = vec4(c.rgb * light * tint, 1.);
   #include <colorspace_fragment>
-    }` })); room.position.copy(camera.position); room.renderOrder = -10; room.frustumCulled = false; scene.add(room);
-  { const p = pano.clone(); p.mapping = THREE.EquirectangularReflectionMapping; p.needsUpdate = true; const g = new THREE.PMREMGenerator(renderer); scene.environment = g.fromEquirectangular(p).texture; scene.environmentIntensity = 1; g.dispose(); }
+    }` })); round2.position.copy(HOME); round2.renderOrder = -10; round2.frustumCulled = false; round2.visible = false; scene.add(round2);
+  { const p = walls.env.clone(); p.mapping = THREE.EquirectangularReflectionMapping; p.needsUpdate = true; const g = new THREE.PMREMGenerator(renderer); scene.environment = g.fromEquirectangular(p).texture; scene.environmentIntensity = 1; g.dispose(); p.dispose(); }
 
   // lamps, where the rendered lamps hang
   const lamp = new THREE.SpotLight("#e2ecff", 17, 0, 62 * D, .5, 2); lamp.position.set(0, 2.2, 0); lamp.target.position.set(0, 0, -.35); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -.0022; lamp.shadow.normalBias = 0; lamp.shadow.radius = 5; lamp.shadow.camera.near = .3; lamp.shadow.camera.far = 5; scene.add(lamp, lamp.target);
@@ -130,8 +132,16 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   /** What the camera should show, set by the page: { at, hw, hh } = a point, and half the width and height in metres that must fit around it. */
   const S = { shot: () => ({ at: new V(0, 1.06, -1), hw: 2, hh: .58 }), inset: { top: 0, right: 0, bottom: 0, left: 0 }, maxFov: 78, tick: null, after: null, other: null, tap: null, onLost: null, drag: null };
   function aim() {
-    const { at, hw, hh } = S.shot(), d = tmp.copy(at).sub(camera.position), L = Math.hypot(d.x, d.z), i = S.inset, fw = Math.max(W * .3, W - i.left - i.right), fh = Math.max(H * .3, H - i.top - i.bottom), v = Math.max(hh * H / fh, hw * H / fw) / L;
+    const { at, hw, hh } = S.shot(), d = tmp.copy(at).sub(HOME), L = Math.hypot(d.x, d.z), i = S.inset, fw = Math.max(W * .3, W - i.left - i.right), fh = Math.max(H * .3, H - i.top - i.bottom), v = Math.max(hh * H / fh, hw * H / fw) / L;
     return { y: Math.atan2(-d.x, -d.z), p: Math.atan2(d.y, L), f: Math.min(S.maxFov, 2 * Math.atan(v) / D), sx: (i.left - i.right) / 2, sy: (i.top - i.bottom) / 2 };      // sx, sy: the middle of the part of the screen that is not covered by panels
+  }
+  /* Your head: it turns on a neck, leans a little after the mouse and breathes. So near things pass in front of far ones, as in a real room. */
+  const NECK = .17, lean = { x: 0, y: 0, tx: 0, ty: 0 }; let breathe = 0;
+  function head(dt) {
+    if (still || round2.visible) { camera.position.copy(HOME); return; }
+    const y = now.y + oy, p = now.p + op, e = 1 - Math.exp(-dt * 3); lean.x += (lean.tx - lean.x) * e; lean.y += (lean.ty - lean.y) * e; breathe += dt;
+    const side = lean.x * .055 + .007 * Math.sin(breathe * .43), c = Math.cos(y), s = Math.sin(y);
+    camera.position.set(HOME.x - s * NECK + c * side, HOME.y + Math.sin(p) * NECK * .5 - lean.y * .03 + .004 * Math.sin(breathe * .9), HOME.z + (1 - c) * NECK * .4 - s * side);
   }
   const fling = { x: 0, y: 0 };      // a swipe rolls on for a moment
   const round = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -150,6 +160,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
     let on = null, x = 0, y = 0, far = 0, at = 0; const L = { signal: off.signal };      // drag to look around, a tap is reported
     box.addEventListener("pointerdown", (e) => { if (on !== null) return; on = e.pointerId; far = 0; fling.x = fling.y = 0; x = e.clientX; y = e.clientY; box.setPointerCapture(e.pointerId); }, L);
     box.addEventListener("pointermove", (e) => { if (e.pointerId !== on) return; const k = now.f * D / H * 1.7, ms = Math.max(8, e.timeStamp - at); at = e.timeStamp; far += Math.abs(e.clientX - x) + Math.abs(e.clientY - y); if (far > 8) { const dx = (e.clientX - x) * k, dy = (e.clientY - y) * k; look(dx, dy); if (!still) { fling.x += (dx / ms * 1000 - fling.x) * .4; fling.y += (dy / ms * 1000 - fling.y) * .4; } S.drag?.(); } x = e.clientX; y = e.clientY; }, L);
+    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { lean.tx = e.clientX / innerWidth * 2 - 1; lean.ty = e.clientY / innerHeight * 2 - 1; } }, { signal: off.signal, passive: true });
     for (const n of ["pointerup", "pointercancel"]) box.addEventListener(n, (e) => { if (e.pointerId !== on) return; on = null; if (e.timeStamp - at > 60) fling.x = fling.y = 0; if (n === "pointerup" && far <= 8) S.tap?.(e); }, L);
   }
   renderer.domElement.addEventListener("webglcontextlost", () => S.onLost?.(), { signal: off.signal });
@@ -159,15 +170,15 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   const you = camera.position.clone().add(new V(0, -.02, 0));
   const lights = []; scene.traverse((o) => { if (o.isLight) lights.push([o, o.intensity, o.color.clone()]); }); const envFull = scene.environmentIntensity; let level = 1;
   /** 1 = the lamps burn, 0 = dark. */
-  function light(k) { if (k === level) return; level = k; for (const [l, full] of lights) l.intensity = full * k; scene.environmentIntensity = envFull * k; room.material.uniforms.light.value = k; }
+  function light(k) { if (k === level) return; level = k; for (const [l, full] of lights) l.intensity = full * k; scene.environmentIntensity = envFull * k; glow.light.value = k; }
   /** Colours all light: 1, 1, 1 is normal. */
-  function tint(r, g, b) { room.material.uniforms.tint.value.set(r, g, b); for (const [l, , c] of lights) l.color.setRGB(c.r * r, c.g * g, c.b * b); }
+  function tint(r, g, b) { glow.tint.value.set(r, g, b); for (const [l, , c] of lights) l.color.setRGB(c.r * r, c.g * g, c.b * b); }
   /** The same table and chairs with the walls turned half round: the room as it looks from the door, for people who stand outside. */
   let doorSide = null, wantDoor = false;
   async function side(door) {
     if (door === wantDoor) return; wantDoor = door;
     if (door && !doorSide) { const got = await Promise.all([tex("../room/back-pano.webp"), tex("../room/back-patch.webp")]); if (gone || doorSide) { got.forEach((t) => t.dispose()); if (gone) return; } else doorSide = got; }
-    const [m, h] = wantDoor && doorSide ? doorSide : [pano, patch], u = room.material.uniforms; u.map.value = m; u.hd.value = h; if (!wantDoor && doorSide) { doorSide.forEach((t) => t.dispose()); doorSide = null; }
+    const u = round2.material.uniforms; round2.visible = !!(wantDoor && doorSide); [u.map.value, u.hd.value] = round2.visible ? doorSide : [null, null]; if (!wantDoor && doorSide) { doorSide.forEach((t) => t.dispose()); doorSide = null; }
   }
   let gone = false;
   function target(g) { const e = g.eyes; if (e?.headPos) return e.headPos(tmp).clone(); const s = Math.sin(g.root.rotation.y), c = Math.cos(g.root.rotation.y); if (e === "table") return g.root.position.clone().add(new V(s * .9, .78 - g.root.position.y, c * .9)); if (e === "away") return g.root.position.clone().add(new V(s * 1.6 + c * 1.3, 1.95 - g.root.position.y, c * 1.6 - s * 1.3)); return you; }
@@ -183,12 +194,12 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   function frame(time, fixed) {
     if (fixed === undefined) { if (busy || queue.length) fine.rest(); fine.frame(time - last); } count++; if (fine.now.lamps > 1 && count % fine.now.lamps === 0) renderer.shadowMap.needsUpdate = true;
     const dt = fixed ?? Math.min(.05, Math.max(0, (time - last) / 1000)); last = time; if (S.other) { S.other(dt); return; } S.tick?.(dt, time); live(dt); move(dt);
-    camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); S.after?.(dt); if (queue.length) { const [o, ok] = queue.shift(); send(o); ok(); } renderer.render(scene, camera);
+    camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); head(dt); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); S.after?.(dt); if (queue.length) { const [o, ok] = queue.shift(); send(o); ok(); } renderer.clear(); if (!round2.visible) walls.draw(camera, dt); renderer.render(scene, camera);
   }
   const run = (on) => { running = on; if (!on) flush(); fine.rest(); last = performance.now(); renderer.setAnimationLoop(on ? (t) => frame(t) : null); };
   const flush = () => { const all = queue; queue = []; all.forEach(([, ok]) => ok()); };
-  function dispose() { gone = true; deaf(); run(false); pano.dispose(); patch.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); renderer.domElement.remove(); here = []; preparing.then(() => { wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
-  size();
+  function dispose() { gone = true; deaf(); run(false); walls.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); renderer.domElement.remove(); here = []; preparing.then(() => { wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
+  size(); await Promise.all(walls.scenes.map((s) => compile(s, camera)));
   Object.defineProperties(S, { here: { get: () => here }, W: { get: () => W }, H: { get: () => H } });
-  return Object.assign(S, { renderer, scene, camera, room: room.material.uniforms, lamp, fill, JOBS, CAST, byId, person, release, seat, place, sit, leave, ready, swap, snap, recenter, look, size, toScreen, light, tint, side, tex, frame, run, dispose });
+  return Object.assign(S, { renderer, scene, camera, room: glow, walls: walls.walls, aquarium: walls.water, lamp, fill, JOBS, CAST, byId, person, release, seat, place, sit, leave, ready, swap, snap, recenter, look, size, toScreen, light, tint, side, tex, frame, run, dispose });
 }
