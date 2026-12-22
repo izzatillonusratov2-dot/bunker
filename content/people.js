@@ -5,6 +5,8 @@
  *   sex: "m" | "f"      exact
  *   age: [from, to]     ages this face can pass for
  * The keys are the profession ids of content/deck.js and the file names in assets/chars3d/cast.
+ *   as: another id      this profession is played by the person of that one (same clothes, same things on the table),
+ *                       so the two are never dealt at the same table
  */
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) module.exports = factory();
@@ -46,6 +48,21 @@ return {
   politician:    { sex:"m", age:[50, 66] },
   taxi:          { sex:"m", age:[42, 60] },
   archaeologist: { sex:"f", age:[30, 46] },
-  pilot:         { sex:"f", age:[28, 42] }
+  pilot:         { sex:"f", age:[28, 42] },
+
+  teahouse:      { as:"tamada",       sex:"m", age:[42, 58] }, // skullcap, robe and teapot
+  market:        { as:"farmer",       sex:"m", age:[50, 68] }, // pumpkin and carrots
+  nurserycook:   { as:"baker",        sex:"f", age:[36, 54] }, // headscarf and apron
+  midwife:       { as:"nurse",        sex:"f", age:[28, 40] },
+  healer:        { as:"beekeeper",    sex:"m", age:[66, 80] }, // white beard and honey
+  mechanic:      { as:"mecheng",      sex:"m", age:[20, 24] }, // the cogwheel
+  builder:       { as:"electrician",  sex:"m", age:[28, 42] }, // helmet and cable
+  crane:         { as:"civileng",     sex:"f", age:[27, 40] }, // helmet and safety vest
+  callcentre:    { as:"developer",    sex:"f", age:[22, 34] }, // headphones and laptop
+  bouncer:       { as:"crypto",       sex:"m", age:[23, 33] }, // sunglasses and a gold chain
+  shepherd:      { as:"hunter",       sex:"m", age:[42, 60] }, // fur hat and lantern
+  singer:        { as:"comedian",     sex:"m", age:[30, 46] }, // pink jacket and microphone
+  forecaster:    { as:"politician",   sex:"m", age:[50, 66] }, // suit and microphones
+  matchmaker:    { as:"tailor",       sex:"f", age:[36, 50] }  // silk dress
 };
 });

@@ -69,13 +69,13 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   /* ---------- who sits where ---------- */
   function wanted(s) {
     if (s.out) return null;
-    const p = view.players.find((x) => x.id === s.pid), c = p && p.cards.profession;
-    const known = c && c.rev && stage.byId[c.id] && !c.id.startsWith("stranger");
+    const face = faceAt(s), known = face && stage.byId[face] && !face.startsWith("stranger");
     // two people with the same face cannot sit at one table
-    if (known && !seats.some((o) => o !== s && o.i < s.i && !o.out && jobOf(o) === c.id) && !(s.fails && s.fails[c.id] > 4)) return c.id;
+    if (known && !seats.some((o) => o !== s && o.i < s.i && !o.out && faceAt(o) === face) && !(s.fails && s.fails[face] > 4)) return face;
     return "stranger " + s.no;
   }
-  const jobOf = (s) => { const p = view.players.find((x) => x.id === s.pid), c = p && p.cards.profession; return c && c.rev ? c.id : null; };
+  /** The 3D person of the opened profession; some professions share one (content/people.js). */
+  const faceAt = (s) => { const p = view.players.find((x) => x.id === s.pid), c = p && p.cards.profession; return c && c.rev ? window.BUNKER_ENGINE.faceOf(c.id) : null; };
 
   function layout() {
     // seen from outside, and at the end, those who are left have moved together, so everybody is in the picture

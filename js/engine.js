@@ -82,6 +82,9 @@
   // The sex is still drawn first, 50/50: the men have more professions, and drawing the
   // profession first would leave fewer tables with a couple who can have children.
   const ageFor = (rng, job) => rint(rng, PEOPLE[job].age[0], PEOPLE[job].age[1]);
+  // Some professions share a person. Whoever is at the table is there only once.
+  const faceOf = (job) => PEOPLE[job].as || job;
+  const freeFace = (dealt, job) => !dealt.some((d) => faceOf(d) === faceOf(job));
   const ageGap = (age, job) => Math.max(PEOPLE[job].age[0] - age, age - PEOPLE[job].age[1], 0);
   function reproCapable(p) {
     const b = p.cards.biology;
@@ -103,7 +106,7 @@
 
     const draw = (c, sex) => {
       const pool = DECK[POOL[c]].filter((x) => !dealt[c].includes(x.id) && (!x.sex || x.sex === sex) &&
-        (c !== "profession" || PEOPLE[x.id].sex === sex));
+        (c !== "profession" || (PEOPLE[x.id].sex === sex && freeFace(dealt[c], x.id))));
       if (!pool.length) return null;
       const card = pick(rng, pool);
       dealt[c].push(card.id);
@@ -677,7 +680,7 @@
         let pool = DECK[POOL[fx.cat]].filter((x) => !s.dealt[fx.cat].includes(x.id) && (!x.sex || x.sex === sex));
         if (fx.cat === "profession") {
           // the new job must suit the same character: same sex, and an age that face can have
-          pool = pool.filter((x) => PEOPLE[x.id].sex === sex);
+          pool = pool.filter((x) => PEOPLE[x.id].sex === sex && freeFace(s.dealt.profession, x.id));
           const near = Math.min(...pool.map((x) => ageGap(bio.age, x.id)));
           pool = pool.filter((x) => ageGap(bio.age, x.id) === near);
         }
@@ -955,7 +958,7 @@
   }
 
   return {
-    CATS, DEFAULTS, makeRng, createGame, apply, viewFor, cardDef, tagsOf,
+    CATS, DEFAULTS, makeRng, createGame, apply, viewFor, cardDef, faceOf, tagsOf,
     computeSchedule, reproCapable, hiddenCats, hostNextOf, dueAt, IDLE_MS, HOST_STEPS, DECK
   };
 });

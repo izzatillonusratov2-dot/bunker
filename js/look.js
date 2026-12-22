@@ -160,9 +160,16 @@
     lamp: `<path ${S} d="M10.5 19c0-3-3.5-4-3.5-8.5a7 7 0 0 1 14 0c0 4.5-3.5 5.5-3.5 8.5zM11 23.5h6M4.5 24.5l19-20"/>`,
     lock: `<rect ${S} x="6" y="12" width="16" height="12" rx="1.5"/><path ${S} d="M9.5 12V9a4.5 4.5 0 0 1 9 0v3M14 16.5v3"/>`,
     bunk: `<path ${S} d="M4 4v20M24 4v20M4 10h20M4 20h20M8 10V7h6v3M8 20v-3h6v3"/>`,
+    oven: `<path ${S} d="M4 24V14a10 9 0 0 1 20 0v10zM9.5 24v-7a4.5 4 0 0 1 9 0v7M14 23c-2-1.5 1-3 0-5"/>`,
+    pot: `<path ${S} d="M8 11h11v9.5a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3zM7 11h13M13.5 11V8M8 19 3.5 13.5M19 13.5c5-.5 5 6 0 6"/>`,
+    eye: `<path ${S} d="M4 7.5 20 5l1.5 8L6 15.5zM21 8l3.5-.5.5 3-3.5.5M11 15v4.5H4M4 16v7"/><circle cx="9" cy="10.8" r="1.4" fill="currentColor"/>`,
+    wall: `<path ${S} d="M4 6h20v16H4zM4 11.3h20M4 16.7h20M11 6v5.3M18 11.3v5.4M9 11.3v5.4M14 16.7V22"/>`,
+    bat: `<circle ${S} cx="12" cy="11" r="7.5"/><path ${S} d="m17.5 16.5 6 6.5M6 15.5l10.5-10"/><circle cx="22.5" cy="8" r="1.8" fill="currentColor"/>`,
+    plug: `<rect ${S} x="4.5" y="4.5" width="19" height="19" rx="2"/><circle ${S} cx="14" cy="14" r="6"/><circle cx="11.6" cy="14" r="1.2" fill="currentColor"/><circle cx="16.4" cy="14" r="1.2" fill="currentColor"/>`,
+    cold: `<rect ${S} x="7" y="3.5" width="14" height="20.5" rx="1.5"/><path ${S} d="M7 11h14M10.5 6v2.5M10.5 13.5v4"/>`,
     box: `<path ${S} d="M4 9.5 14 5l10 4.5v10L14 24 4 19.5zM4 9.5 14 14l10-4.5M14 14v10"/>`
   };
-  const ROOM = { food6: "can", water: "drop", hydro: "plant", pickles: "jar", chickens: "hen", seeds: "plant", medbay: "med", workshop: "tool", generator: "bolt", armoury: "arms", library: "book", radio: "radio", lab: "flask", gym: "gym", karaoke: "mic", sauna: "heat", airfilter: "fan", rats: "rat", leak: "drop", toilet: "wc", dark: "lamp", diary: "book", lockeddoor: "lock", beds: "bunk" };
+  const ROOM = { food6: "can", water: "drop", hydro: "plant", pickles: "jar", chickens: "hen", seeds: "plant", medbay: "med", workshop: "tool", generator: "bolt", armoury: "arms", library: "book", radio: "radio", lab: "flask", gym: "gym", karaoke: "mic", sauna: "heat", airfilter: "fan", rats: "rat", leak: "drop", toilet: "wc", dark: "lamp", diary: "book", lockeddoor: "lock", beds: "bunk", tandoor: "oven", samovar: "pot", cameras: "eye", bricks: "wall", pillshelf: "med", pingpong: "bat", onesocket: "plug", fridge: "cold" };
   const BY = { food: "can", med: "med", build: "tool", def: "arms", sci: "flask", morale: "book" };
   const roomIcon = (id) => svg(D[ROOM[id] || BY[String((E.cardDef("feature", id).t || [])[0] || "").replace("-", "")] || "box"]);
   const BED = `<svg viewBox="0 0 24 34" aria-hidden="true" focusable="false"><path ${S} d="M2.5 2.5h19v29h-19zM6 6h12v6H6zM2.5 16.5h19"/></svg>`;
