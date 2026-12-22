@@ -72,8 +72,11 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   }
   /** Forget a person who is not needed any more, so a long evening does not fill the memory. */
   async function release(id) {
-    const p = people[id]; if (!p || id.startsWith("stranger")) return; const g = await p; if (here.includes(g) || people[id] !== p) return; delete people[id]; g.root.removeFromParent(); wipe(g.root);
+    const p = people[id]; if (!p || id.startsWith("stranger")) return; const g = await p; if (here.includes(g) || people[id] !== p) return; delete people[id]; g.root.removeFromParent(); preparing.then(() => wipe(g.root));
   }
+  /* three.js breaks if something is freed while it is still being prepared: freeing waits for that */
+  let preparing = Promise.resolve();
+  const compile = (...a) => { const p = renderer.compileAsync(...a); preparing = Promise.all([preparing, p]).catch(() => {}); return p; };
   function wipe(root) { root.traverse((o) => { o.geometry?.dispose(); o.skeleton?.dispose(); for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); }
 
   let here = [];
@@ -87,7 +90,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   function seat(list) { for (const g of here) g.root.visible = false; here = list; list.forEach((g, i) => { place(g, i, list.length); g.root.visible = true; g.eyes = "you"; }); }
   /** Send a person to the graphics card before anybody sees them, so they can appear within one picture. */
   async function ready(p) {
-    if (here.includes(p)) return; p.root.visible = true; const done = renderer.compileAsync(p.root, camera, scene); p.root.visible = false; await done;
+    if (here.includes(p)) return; p.root.visible = true; const done = compile(p.root, camera, scene); p.root.visible = false; await done;
     const maps = new Set(); p.root.traverse((m) => { for (const k of ["map", "normalMap"]) if (m.material?.[k]) maps.add(m.material[k]); }); for (const t of maps) { renderer.initTexture(t); await new Promise((ok) => setTimeout(ok)); }
   }
   /** One person on this chair, looking the same way as whoever sat there before. */
@@ -153,7 +156,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
     camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); S.after?.(dt); renderer.render(scene, camera);
   }
   const run = (on) => { last = performance.now(); renderer.setAnimationLoop(on ? (t) => frame(t) : null); };
-  function dispose() { gone = true; run(false); pano.dispose(); patch.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); renderer.domElement.remove(); here = []; }
+  function dispose() { gone = true; run(false); pano.dispose(); patch.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); renderer.domElement.remove(); here = []; preparing.then(() => { wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
   size();
   Object.defineProperties(S, { here: { get: () => here }, W: { get: () => W }, H: { get: () => H } });
   return Object.assign(S, { renderer, scene, camera, room: room.material.uniforms, lamp, fill, JOBS, CAST, byId, person, release, seat, place, sit, leave, ready, swap, snap, recenter, look, size, toScreen, light, tint, side, tex, frame, run, dispose });

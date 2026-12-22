@@ -101,6 +101,10 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   const lamps = []; scene.traverse((o) => { if (o.isLight && o !== out) lamps.push([o, o.intensity]); });
   function light(k) { shared.light.value = k; for (const [l, full] of lamps) l.intensity = full * k; scene.environmentIntensity = k; }
 
+  /* three.js breaks if something is freed while it is still being prepared: freeing waits for that */
+  let busy = Promise.resolve();
+  const compile = () => { const p = renderer.compileAsync(scene, camera); busy = Promise.all([busy, p]).catch(() => {}); return p; };
+
   /* ---------- people ---------- */
   let file = null, guests = [], alive = true, clock = 0, you = null;
   const load = () => file ??= unpack(`cast/stranger.glbz?${cfg.v}`).then((f) => { if (SMALL) shrink(f.scene); return f; }).catch((e) => { file = null; throw e; });
@@ -130,11 +134,11 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
       }
       s.to = at[i]; s.off = !p.online;
     });
-    if (news.length) { for (const s of news) { s.g.root.visible = true; } await renderer.compileAsync(scene, camera); for (const o of guests) if (!news.includes(o) && Math.random() < .8) { o.stare = news[news.length - 1]; o.until = clock + 2.6 + rnd(0, .8); } }
+    if (news.length) { for (const s of news) { s.g.root.visible = true; } await compile(); for (const o of guests) if (!news.includes(o) && Math.random() < .8) { o.stare = news[news.length - 1]; o.until = clock + 2.6 + rnd(0, .8); } }
     first = false;
   }
   const edge = (z) => box.w / 2 / view.k * (EYE.z - z) + .55;
-  function drop(g) { g.root.removeFromParent(); g.root.traverse((o) => { o.skeleton?.dispose(); if (o.name === "number") o.material.dispose(); }); }
+  function drop(g) { g.root.removeFromParent(); g.root.traverse((o) => { o.skeleton?.dispose(); if (o.name === "number") busy.then(() => o.material.dispose()); }); }
 
   const v1 = new V();
   const here = new V(), headOf = (s, o = here) => s.g.headPos(o);
@@ -208,7 +212,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   async function outside(list) {
     state = "out"; t0 = Infinity; near = 0; swing(0); light(0); const f = list.length ? await load() : null; if (!alive) return;
     list.forEach((p, i) => { const s = i % 2 ? 1 : -1, q = i >> 1, wide = box.w > box.h ? 1.5 : 1; const at = { r: 1, x: s * ((.80 + q * .5) * wide), y: q % 2 ? .9 : .45, z: q % 2 ? -1.2 : -.62 }; const g = make(f, p.no); guests.push({ id: p.id, no: p.no, g, x: at.x, y: at.y, z: at.z, yaw: -s * .5, back: -s * .5, walk: 0, hang: 1, step: rnd(0, 6), to: at }); });
-    await renderer.compileAsync(scene, camera);
+    await compile();
   }
   function shutOut(at, onNear) { goalAt = at; closer = onNear; t0 = clock; run(true); return new Promise((ok) => { done = ok; }); }
   /** Straight to the open door, without the way there. */
@@ -242,6 +246,6 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     voice,
     sign, people, outside, shutOut, frame, greet, open: openUp, enter, run, pick, skip() { if (state === "opening") atSill(); else if (state === "out") settle(); },
     get state() { return state; }, get guests() { return guests.map((s) => ({ id: s.id, no: s.no, x: s.x, row: s.to.r, still: s.walk < .05 && Math.abs(s.to.x - s.x) < .02 })); },
-    dispose() { alive = false; forget(); run(false); settle(); off.abort(); ro.disconnect(); scene.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); for (const t of [...pics, signTex, mist]) t.dispose(); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); renderer.domElement.remove(); }
+    dispose() { alive = false; run(false); settle(); off.abort(); ro.disconnect(); renderer.domElement.remove(); busy.then(() => { forget(); scene.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); for (const t of [...pics, signTex, mist]) t.dispose(); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
   };
 }
