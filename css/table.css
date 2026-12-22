@@ -1,0 +1,290 @@
+/*
+ * BUNKER — the 3D table and what lies on it: names over the people, your hand, the lifted card, the verdict.
+ * Loaded after style.css. Everything here belongs to the 3D screens (body.is-glass) only.
+ */
+
+/* ---------- the room ---------- */
+.stage { position: fixed; inset: 0; z-index: 0; visibility: hidden; background: var(--room); overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stage:active { cursor: grabbing; }
+.stage:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 700ms ease; }
+.stage.is-ready canvas { opacity: 1; }
+.stage .tags { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 500ms ease; }
+.stage.is-ready .tags { opacity: 1; }
+.stage::before { content: attr(data-wait); position: absolute; left: 0; right: 0; top: 30%; padding: 0 20px; text-align: center; font: 700 26px/1.25 var(--ft); color: #fff; }
+.stage.is-ready::before { display: none; }
+.stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 62%, rgba(3, 4, 6, .84) 97%); }
+
+body.is-glass { overflow: hidden; }
+body.is-3d .stage { visibility: visible; }
+body.is-glass #app { position: relative; z-index: 1; pointer-events: none; height: 100vh; height: 100dvh; min-height: 0; overflow: clip; display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; }
+body.is-glass :is(.pl, .hc, .lift, .ballot) { pointer-events: auto; }
+
+/* ---------- names: clear plates, the room is seen through them; only the frame and the letters are drawn ---------- */
+.tag3 {
+  position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform;
+  display: flex; align-items: center; gap: 7px; max-width: 176px; padding: 9px 15px 6px;
+  font: 700 16.5px/1.1 var(--f); color: #fff; text-shadow: 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, .95), 0 0 3px #000;
+  background: rgba(5, 7, 10, .3); box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, .62); transition: opacity 500ms;
+}
+.tag3-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag3-note { flex: none; padding-left: 7px; font-weight: 600; font-size: 14px; border-left: 1px solid rgba(255, 255, 255, .5); }
+.tag3-tick { flex: none; width: 13px; height: 7px; margin: -5px 1px 0; border: solid #fff; border-width: 0 0 3px 3px; transform: rotate(-45deg); filter: drop-shadow(0 1px 2px #000); }
+.tag3:is(.is-me, .is-turn) { background: rgba(5, 7, 10, .36); box-shadow: inset 0 0 0 1.5px #fff; }
+/* whose turn it is, and who may be tapped: a red mark in front of the name */
+.tag3:is(.is-turn, .can-pick)::before { content: ""; flex: none; width: 9px; height: 9px; margin: -3px 2px 0 0; rotate: 45deg; background: #ff2a33; box-shadow: 0 0 5px rgba(0, 0, 0, .9); }
+.tag3.is-off:not(.is-turn, .is-marked) { color: #d3dae4; }
+.tag3.is-out { flex-direction: column; gap: 5px; padding: 9px 13px 8px; font-weight: 600; color: #eef2f7; background: rgba(5, 7, 10, .55); box-shadow: none; }
+.tag3.is-out .tag3-name { max-width: 100%; }
+.tag3-stamp { padding: 6px 3px 0; font: 700 17px/1 var(--ft); color: #ff7a80; border-top: 1px solid rgba(255, 75, 82, .8); }
+.tag3:is([data-side="1"], [data-side="-1"]) { min-height: 44px; }
+/* voted for, or a card held over them */
+.tag3:is(.is-marked, .is-over) { color: #fff; background: rgba(190, 14, 24, .62); box-shadow: inset 0 0 0 1.5px #fff; }
+.tag3.is-marked { padding: 12px 21px 9px; font-size: 21px; } .tag3.is-marked::before { display: none; }
+.tag3.is-marked .tag3-name { animation: markIn 260ms cubic-bezier(.2, 1.3, .35, 1) both; }
+.tag3.is-over { scale: 1.12; }
+@keyframes markIn { from { scale: 1.8; opacity: 0; } }
+.tags.is-falling .tag3 { opacity: 0; transition-duration: 160ms; }
+
+.stage-hint { position: absolute; left: 0; right: 0; width: fit-content; max-width: calc(100vw - 28px); margin: 0 auto; padding: 9px 16px 6px; font: 600 16px/1.15 var(--f); color: #fff; text-align: center; text-wrap: balance; background: rgba(8, 9, 11, .72); box-shadow: inset 0 0 0 1px rgba(205, 213, 223, .4); animation: hintGone 500ms 9s forwards; }
+.stage-hint:empty, .stage.was-turned .stage-hint, body:has(.toast, .g3.has-lift, .g3.is-aiming, .menu, .ballot) .stage-hint { display: none; }
+.stage:not(.is-ready) .stage-hint { animation: none; }
+@keyframes hintGone { to { opacity: 0; visibility: hidden; } }
+
+/* while somebody drops through the floor there is nothing else to look at */
+:is(.g3 .dock, .g3 .found, .stage-hint) { transition: opacity 350ms; }
+body.is-removing :is(.g3 .dock, .g3 .found, .stage-hint) { opacity: 0; pointer-events: none; transition-duration: 120ms; }
+
+/* ---------- top: one small button, the rest is room ---------- */
+body.is-glass .g3-top { position: relative; z-index: 5; flex: none; display: flex; align-items: flex-start; justify-content: flex-end; padding: max(8px, env(safe-area-inset-top)) 8px 0; }
+.menu-btn { z-index: 1; }
+.menu { position: absolute; right: 8px; top: 100%; width: min(310px, calc(100vw - 16px)); max-height: calc(100dvh - 72px); margin-top: 8px; padding: 16px 22px 22px; pointer-events: auto; overflow-y: auto; scrollbar-width: none; --fine: #39414c; box-shadow: inset 0 0 0 2px var(--rim), inset 0 0 0 5px var(--bg), inset 0 0 0 6px var(--fine), 0 16px 40px rgba(0, 0, 0, .75); }
+.menu-round { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 2px 8px; font-size: 16px; color: var(--soft); }
+.menu-round b { font: 700 21px/1.1 var(--ft); color: #fff; }
+.menu-row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 54px; padding: 5px 2px 0; font: 600 19px/1.1 var(--f); color: var(--text); text-align: left; background: none; border: 0; border-top: 1px solid rgba(205, 213, 223, .2); }
+.menu-row:hover { color: #fff; background: linear-gradient(90deg, rgba(255, 255, 255, .08), transparent); }
+.menu-row svg { width: 25px; height: 25px; margin-top: -4px; color: var(--line); }
+.menu-foot { display: flex; gap: 8px; padding-top: 16px; border-top: 1px solid rgba(205, 213, 223, .2); }
+.menu-foot .lang { flex: 1; } .menu-foot .lang-btn { flex: 1; } .menu .pl { box-shadow: inset 0 0 0 2px var(--rim), inset 0 0 0 5px var(--bg), inset 0 0 0 6px var(--fine); }
+.is-glass .lang-btn { padding: 4px 0 0; }
+.is-glass .g3-top .tb-timer { position: absolute; left: 14px; top: max(8px, env(safe-area-inset-top)); min-width: 0; font-size: 42px; text-shadow: 0 2px 6px #000, 0 0 14px #000; }
+
+/* ---------- main column ---------- */
+.g3 { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; --hand: 118px; }
+.dock { flex: none; position: relative; }
+/* one line, white on the dark edge of the table: no box round it */
+.g3 .status { order: 0; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 11px 9px; margin: 0 14px 15px; min-height: 48px; pointer-events: none; }
+.g3:has(.hand.has-act) .status { margin-right: 108px; }
+.g3 .status-main { flex: 1 1 100%; font: 700 21px/1.18 var(--f); text-wrap: balance; text-shadow: var(--halo); }
+.status-main.is-quiet { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.g3 :is(.status-actions, .host-ctl) { display: flex; flex: 1 1 auto; gap: 9px; margin: 0; }
+.g3 .status-actions .pl { flex: 1 1 auto; padding-inline: 12px; }
+.g3 .host-ctl .pl { flex: 1 1 auto; }
+.outs { display: inline-block; margin-right: 10px; padding: 6px 9px 4px; font: 700 .84em/1 var(--ft); color: #fff; background: var(--band); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); text-shadow: none; }
+
+/* ---------- the hand ---------- */
+.hand {
+  /* 8 cards side by side on a phone: every one keeps a strip of 44 px for the finger, the last one gets what is left */
+  --w: 70px; --h: 120px; --step: calc((100% - 12px - var(--w)) / (var(--n) - 1)); --lap: calc(var(--step) - var(--w));
+  position: relative; display: flex; height: calc(var(--hand) + env(safe-area-inset-bottom)); padding: 0 2px 0 10px;
+}
+.hc {
+  position: relative; flex: none; width: var(--w); height: var(--h); margin-right: min(var(--lap), 6px); padding: 0; border: 0; background: none;
+  --k: calc(var(--i) - (var(--n) - 1) / 2);
+  transform-origin: 50% 160%; transform: translateY(var(--y, 0px)) rotate(calc(var(--k) * .9deg)); transition: transform 190ms cubic-bezier(.3, .9, .4, 1.15);
+  -webkit-tap-highlight-color: transparent; touch-action: none;
+}
+.hc:last-of-type { margin-right: 0; }
+.hc-in { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 3px; color: #fff; background: var(--frame); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4), inset 0 0 0 2.5px rgba(0, 0, 0, .28), -4px 2px 10px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .5); }
+/* a phone shows a narrow strip of every card: the picture above, the word below it, turned */
+.hc-win { position: absolute; left: 4px; top: 4px; width: 34px; height: 30px; background-position: 50% 50%, 50% 52%; background-size: auto, 128%; }
+.hc-idx { position: absolute; left: 4px; top: 38px; bottom: 0; width: 34px; }
+.hc-idx svg { display: none; --paper: var(--c); }
+.hc-idx b { position: absolute; left: 50%; top: 0; translate: -46% 0; writing-mode: vertical-rl; rotate: 180deg; font: 700 13.5px/1 var(--f); white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, .55); }
+.hc-val { display: none; }
+/* open to everybody: lies lower, white, with a red seal */
+.hc.is-open { --y: 8px; }
+.hc.is-open .hc-in { color: var(--c-ink); background: var(--sheet); box-shadow: inset 0 0 0 2px var(--c), inset 0 0 0 3px rgba(255, 255, 255, .6), -4px 2px 10px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .5); }
+.hc.is-open .hc-idx b { text-shadow: none; } .hc.is-open .hc-idx svg { --paper: #efece8; }
+.hc-mark { position: absolute; left: 21px; top: 16px; width: 19px; height: 19px; border-radius: 50%; border: 2px solid #fff; background: var(--mark); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); rotate: -14deg; }
+.hc-mark b { position: absolute; clip-path: inset(50%); }
+.hc-mark::after { content: ""; position: absolute; left: 3px; top: 3.5px; width: 9px; height: 5px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
+/* your turn: what you may reveal stands up, the rest waits */
+.hc.can { --y: -12px; }
+.hc.can .hc-in { box-shadow: inset 0 0 0 2.5px #fff, 0 0 18px rgba(255, 255, 255, .38), -4px 2px 10px rgba(0, 0, 0, .55); }
+.hc.wait .hc-in { filter: brightness(.68); }
+.hc.is-up, .hc.is-lifted { --y: -18px; }
+.hc.is-lifted .hc-in { opacity: .35; }
+@media (hover: hover) { .hc:hover { --y: -14px; } .hc.can:hover { --y: -18px; } }
+.hc:focus-visible { outline: none; } .hc:focus-visible .hc-in { outline: 3px solid #fff; outline-offset: 2px; }
+.hand.is-out .hc-in { filter: saturate(.55) brightness(.8); }
+.hand.is-out .hc:not(.hc-act) .hc-mark { display: none; }
+.hand.is-theirs { justify-content: center; } .hand.is-theirs .hc { margin-right: min(var(--lap), 8px); }
+.hand.is-theirs .hc.is-up .hc-in { box-shadow: inset 0 0 0 3px #fff, 0 0 18px rgba(255, 255, 255, .5); }
+
+/* the special card stands behind the hand: black, with a silver line */
+.hc-act { position: absolute; z-index: -1; right: 7px; top: -74px; width: 90px; margin: 0; --k: 2; transform-origin: 50% 50%; }
+.hc-act .hc-in { background: radial-gradient(130% 90% at 50% 0%, rgba(255, 255, 255, .16), transparent 55%), var(--engrave), linear-gradient(#1a1d23, #060709); box-shadow: inset 0 0 0 3px #08090b, inset 0 0 0 4.4px #d3dae4, 0 3px 12px rgba(0, 0, 0, .6); }
+.hc-act .hc-win { left: 8px; right: 8px; top: 8px; width: auto; height: 32px; }
+.hc-act .hc-idx { left: 5px; right: 5px; top: 44px; width: auto; }
+.hc-act .hc-idx b { position: static; display: block; translate: none; writing-mode: horizontal-tb; rotate: none; font-size: 12px; letter-spacing: -.02em; line-height: 1.08; white-space: normal; text-align: center; hyphens: auto; overflow-wrap: anywhere; }
+.hc-act.can-play .hc-in { box-shadow: inset 0 0 0 3px #08090b, inset 0 0 0 5.4px #fff, 0 0 18px rgba(255, 255, 255, .35), 0 3px 12px rgba(0, 0, 0, .6); }
+.hc-act.is-open { --y: 0px; } .hc-act .hc-mark { left: auto; right: 5px; top: 5px; }
+.hc-act.is-open .hc-in { color: #c3ccd8; background: linear-gradient(#2b313a, #171a1f); box-shadow: inset 0 0 0 3px #08090b, inset 0 0 0 4.4px #6b7583, 0 3px 12px rgba(0, 0, 0, .6); } .hc-act.is-open .hc-win { filter: grayscale(.8) brightness(.7); }
+
+/* ---------- a card on your finger ---------- */
+.ghost { position: fixed; left: 0; top: 0; z-index: 70; width: min(212px, 52vw); pointer-events: none; will-change: transform; transform-origin: 50% 72%; }
+.ghost .bk-card { --card-w: min(212px, 52vw); }
+.ghost.is-ready .bk-card { outline: 3px solid #fff; outline-offset: 2px; }
+.ghost::after { content: attr(data-say); position: absolute; left: 50%; bottom: 100%; margin-bottom: 14px; transform: translateX(-50%); width: max-content; max-width: 90vw; font: 700 20px/1.2 var(--f); color: #fff; text-shadow: var(--halo); }
+
+/* ---------- the lifted card ---------- */
+.has-lift .status, .has-lift .hc-act { visibility: hidden; }
+.lift {
+  --card-w: min(300px, 76vw, calc((100vh - var(--hand) - 226px) * 63 / 88));
+  position: absolute; left: 0; right: 0; top: -54px; bottom: calc(var(--hand) + env(safe-area-inset-bottom)); z-index: 3;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 12px 22px;
+  background: rgba(5, 6, 8, .62); perspective: 1100px;
+}
+.lift-card { position: relative; width: var(--card-w); aspect-ratio: 63 / 88; transform-style: preserve-3d; transform: rotate(-1.2deg); animation: liftUp 260ms cubic-bezier(.2, .9, .3, 1.1) both; }
+.lift-card .bk-card { --card-w: inherit; width: 100%; }
+.lift-front, .lift-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lift-back { transform: rotateY(180deg); }
+@keyframes liftUp { from { transform: translateY(46%) scale(.34) rotate(4deg); } }
+.lift.is-turning .lift-card { animation: turnOver 760ms cubic-bezier(.5, .05, .3, 1) both; }
+@keyframes turnOver { 0% { transform: rotate(-1.2deg) rotateY(0); } 50% { transform: rotate(1deg) translateY(-3%) scale(1.05) rotateY(180deg); } 100% { transform: rotate(-1.2deg) rotateY(360deg); } }
+.lift-note { min-height: 1.3em; max-width: 34ch; font: 700 16.5px/1.3 var(--f); text-align: center; text-shadow: var(--halo); text-wrap: balance; }
+.lift-btns { display: flex; gap: 10px; width: min(360px, 100%); }
+.lift-btns .pl { flex: 1 1 auto; padding-inline: 14px; } .lift-btns .pl-go { flex-grow: 3; }
+
+/* ---------- the verdict: black lacquer, the empty chair, the word struck in red ---------- */
+.is-verdict { padding: 0 8px max(14px, env(safe-area-inset-bottom)); }
+.ballot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 660px; margin: 0 auto; }
+.ballot-paper { position: relative; display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 16px; padding: 12px 18px 15px 12px; border-radius: 3px; background: var(--lacquer); box-shadow: var(--lacquer-edge), 0 24px 60px rgba(0, 0, 0, .8); animation: plateIn 460ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes plateIn { from { opacity: 0; filter: brightness(2.4); } }
+.ballot-pic { position: relative; grid-row: 1; min-height: 124px; background: radial-gradient(110% 100% at 50% 46%, transparent 50%, rgba(4, 5, 8, .6)), url("../assets/cards/pictures/outside.webp") 50% 50% / cover #0c0e12; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), inset 0 0 0 3px rgba(0, 0, 0, .55); }
+.stamp-ballot { position: absolute; left: 0; right: 0; bottom: 14px; padding-inline: 0; font-size: 16px; letter-spacing: .03em; }
+.ballot h2 { align-self: center; padding-top: 6px; font: 600 18px/1.2 var(--f); color: var(--soft); }
+.ballot h2 b { display: block; padding-bottom: 4px; font: 700 34px/1.05 var(--ft); color: #fff; overflow-wrap: anywhere; }
+.ballot-list { grid-column: 1 / -1; align-self: end; margin: 11px 0 0 6px; border-top: 1px solid rgba(211, 218, 228, .5); }
+.ballot-list li { display: flex; align-items: center; gap: 12px; min-height: 31px; padding-top: 4px; font-size: 17px; border-bottom: 1px solid rgba(211, 218, 228, .18); }
+.ballot-list li > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ballot-list em { min-width: 1.2em; font: 700 17px/1 var(--f); text-align: right; }
+.ballot-list.is-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.tals { display: inline-flex; gap: 7px; margin-top: -4px; }
+.tal { position: relative; display: inline-flex; gap: 4px; }
+.tal s { width: 2.5px; height: 17px; background: #ff3b44; transform: rotate(6deg); }
+.tal s:nth-child(2n) { transform: rotate(-3deg); }
+.tal s:nth-child(5) { position: absolute; left: -3px; top: 7px; width: 30px; height: 2.5px; transform: rotate(-18deg); }
+.ballot-wait { font-size: 17px; text-align: center; text-shadow: var(--halo); }
+.ballot-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.ballot-btns .pl { flex: 1 1 auto; }
+
+/* ---------- short news: black slips just above the cards, never over a face ---------- */
+.is-glass .toasts { bottom: calc(var(--low, 240px) + 10px); gap: 6px; width: min(420px, calc(100vw - 32px)); }
+.is-glass .toast { justify-self: center; width: fit-content; max-width: 100%; text-align: center; }
+body.is-glass:has(.g3.has-lift) .toasts { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 54px); }
+
+@media (max-width: 1023px) {
+  .g3 .host-ctl .pl-s { padding-inline: 7px; }
+  /* a person is being chosen: the plate takes the whole width, both buttons fit side by side */
+  .g3.is-aiming .hc-act { display: none; }
+  .g3.is-aiming .status { margin-right: 14px !important; }
+}
+/* ---------- small phones ---------- */
+@media (max-width: 1023px) and (max-height: 720px) {
+  .is-glass .pl { min-height: 50px; font-size: 17.5px; } .is-glass .pl-go { font-size: 19px; } .is-glass .pl-s { min-height: 44px; font-size: 15.5px; } .is-glass .pl-i { width: 50px; } .is-glass .pl-s.pl-i { width: 44px; }
+  .is-glass .toast:not(:last-child) { display: none; }
+  .g3 { --hand: 100px; }
+  .hand { --w: 48px; --h: 106px; --step: calc((100% - 4px - var(--w)) / (var(--n) - 1)); padding: 0 1px 0 3px; } .hc { transform: translateY(var(--y, 0px)) rotate(calc(var(--k) * .35deg)); }
+  .g3 .status { margin-bottom: 11px; } .g3 .status-main { font-size: 19px; }
+  .hc-win { width: 31px; height: 24px; } .hc-idx { top: 31px; width: 31px; } .hc-idx b { font-size: 12.5px; } .hc-mark { left: 18px; top: 11px; width: 17px; height: 17px; } .hc-mark::after { left: 2.5px; top: 3px; width: 8px; }
+  .hc-act { width: 86px; top: -70px; } .hc-act .hc-win { height: 27px; } .hc-act .hc-idx { top: 39px; }
+  .ballot { gap: 11px; } .ballot-paper { grid-template-columns: 104px minmax(0, 1fr); padding-block: 11px 12px; } .ballot-pic { min-height: 98px; } .stamp-ballot { font-size: 13.5px; bottom: 11px; } .ballot h2 b { font-size: 30px; } .ballot-list li { min-height: 27px; font-size: 16px; }
+}
+@media (min-width: 560px) and (max-width: 1023px) and (max-height: 720px) { .hand { --w: 76px; } }
+/* ---------- laptop: the line and the button beside the hand ---------- */
+@media (min-width: 1024px) {
+  .is-glass .pl { min-height: 60px; padding-inline: 26px; font-size: 20px; } .is-glass .pl-go { font-size: 23px; } .is-glass .pl-s { min-height: 50px; padding-inline: 20px; font-size: 16px; } .is-glass .pl-i { width: 60px; padding: 0; } .is-glass .pl-s.pl-i { width: 50px; } .is-glass .lang-btn { min-width: 50px; padding: 4px 0 0; }
+  .g3 { --hand: 158px; }
+  body.is-glass .g3-top { padding: 14px 18px 0; } .menu { right: 18px; }
+  .dock { display: grid; grid-template-columns: minmax(290px, 1fr) auto; align-items: end; gap: 26px; padding: 0 0 0 20px; }
+  .g3 .status, .g3:has(.hand.has-act) .status { margin: 0 0 24px; gap: 13px 10px; max-width: 440px; }
+  .g3 .status-main { font-size: 22px; }
+  .hand { --w: 126px; --h: 176px; --step: clamp(50px, calc((100vw - 646px) / (var(--n) - 1)), 108px); --lap: calc(var(--step) - var(--w)); height: var(--hand); padding: 0 16px 0 0; }
+  .hand.is-theirs { justify-content: flex-end; padding-right: 34px; }
+  .hc { transform: translateY(calc(var(--y, 0px) + var(--k) * var(--k) * 1px)) rotate(calc(var(--k) * .9deg)); }
+  .hc.is-open { --y: 16px; }
+  .hc-win { width: 40px; height: 44px; } .hc-idx { top: 54px; width: 40px; } .hc-idx b { font-size: 15px; } .hc-mark { left: 26px; top: 30px; width: 21px; height: 21px; } .hc-mark::after { left: 4px; top: 4px; }
+  .hc-act { position: relative; z-index: auto; right: auto; top: auto; width: var(--w); margin-left: calc(var(--w) - var(--step) + 14px); --k: 4.5; }
+  .hc-act .hc-win { left: 10px; right: 10px; top: 11px; width: auto; height: 84px; } .hc-act .hc-idx { left: 10px; right: 10px; top: 106px; width: auto; } .hc-act .hc-idx b { font-size: 16px; letter-spacing: 0; line-height: 1.12; }
+  .lift { --card-w: min(310px, calc((100vh - 400px) * 63 / 88)); top: -62px; bottom: var(--hand); padding-bottom: 26px; }
+  .lift-btns { width: 340px; }
+  .is-verdict { display: block; padding: 0 0 22px; }
+  .ballot-paper { grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 24px; min-height: 186px; padding: 16px 26px 18px 16px; }
+  .ballot-pic { grid-row: 1 / span 2; min-height: 150px; } .stamp-ballot { font-size: 25px; bottom: 16px; }
+  .ballot h2 { align-self: start; padding-top: 12px; font-size: 20px; } .ballot h2 b { font-size: 44px; } .ballot-list { grid-column: 2; margin: 12px 0 0; }
+  .ballot-btns .pl { flex: 0 1 280px; }
+  .is-glass .toasts { left: 20px; transform: none; justify-items: start; } .is-glass .toast { justify-self: start; }
+  body.is-glass:has(.g3.has-lift) .toasts { top: 84px; }
+  .tag3 { max-width: 230px; padding: 9px 17px 6px; } .tag3.is-marked { font-size: 22px; padding: 11px 22px 8px; }
+}
+/* enough room for the whole card face: label, picture and words can be read without lifting it */
+@media (min-width: 1280px) {
+  .g3 { --hand: 190px; }
+  .g3 .hc:not(.hc-act) .hc-idx { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 32px; display: flex; align-items: center; gap: 5px; padding: 5px 7px 0; }
+  .g3 .hc:not(.hc-act) .hc-idx b { position: static; translate: none; writing-mode: horizontal-tb; rotate: none; padding-top: 2px; font-size: 15px; }
+  .g3 .hc:not(.hc-act) .hc-idx svg { display: block; flex: none; width: 17px; height: 17px; }
+  .g3 .hc:not(.hc-act) .hc-win { left: 7px; right: calc(var(--w) - var(--step) + 7px); top: 32px; width: auto; height: 78px; background-size: auto, cover; }
+  .g3 .hand.is-theirs .hc:not(.hc-act) .hc-win { right: 7px; height: 118px; }
+  .g3 .hc:not(.hc-act) .hc-val { position: absolute; left: 7px; right: calc(var(--w) - var(--step) + 7px); top: 114px; bottom: 7px; display: block; overflow: hidden; color: var(--ink); background: var(--sheet); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+  .g3 .hc:not(.hc-act) .hc-val > span { display: block; height: 54px; padding: 7px 2px 0 7px; overflow: hidden; font: 700 15px/1.1 var(--f); }
+  .g3 .hc.is-open:not(.hc-act) .hc-mark { left: auto; right: calc(var(--w) - var(--step) + 10px); top: 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage canvas, .stage .tags, .hc, .tag3 { transition: none; }
+  .lift-card, .lift.is-turning .lift-card, .tag3.is-marked .tag3-name, .ballot-paper { animation: none; }
+}
+
+/* ---------- the live count of votes ---------- */
+.votes-n { flex: none; min-width: 30px; margin: -4px -8px -1px 2px; padding: 4px 6px 1px; text-align: center; font: 700 26px/1 var(--ft); color: #fff; background: #b80f18; box-shadow: inset 0 0 0 1px #e6ebf2; text-shadow: none; }
+.votes-you { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; margin: 0; font: 700 19px/1.1 var(--f); color: #fff; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+.votes-you b { min-width: 58px; padding: 4px 10px 0; text-align: center; font: 700 46px/1 var(--ft); background: #b80f18; box-shadow: inset 0 0 0 2px #e6ebf2; text-shadow: none; }
+.vote-end, .vote-hint { flex: 1 1 100%; margin: 0; font: 700 17px/1.25 var(--f); color: #fff; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+.vote-end .inline-timer { font: 700 26px/1 var(--ft); }
+
+/* ---------- voice (js/voice.js): the square buttons, the light on who speaks, the crossed microphone ---------- */
+.voice { display: flex; gap: 8px; margin-right: 8px; }
+body.is-glass .voice { position: relative; z-index: 1; pointer-events: auto; }
+.voice svg { width: 22px; height: 22px; flex: none; }
+.voice .pl { min-width: 44px; min-height: 44px; }
+.voice-join { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.door-top .voice { margin-left: auto; }
+.door-top .voice ~ .menu-btn { margin-left: 0; }
+.is-flat .voice .pl { display: flex; align-items: center; justify-content: center; }
+.voice-mic.is-speaking { outline: 3px solid #ff2a33; outline-offset: 1px; }
+.tag3.is-speaking { box-shadow: inset 0 0 0 2px #fff, 0 0 0 3px #ff2a33, 0 0 14px 4px rgba(255, 42, 51, .75); }
+.prow.is-speaking { outline: 3px solid #ff2a33; outline-offset: 2px; }
+.mic-off { position: absolute; right: -9px; top: -11px; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; color: #fff; background: #0b0c10; box-shadow: inset 0 0 0 1px #c3ccd9; pointer-events: none; }
+.mic-off svg { width: 17px; height: 17px; }
+.prow { position: relative; }
+/* a narrow phone: the word on the voice button breaks, the other buttons keep their size */
+body.is-glass .g3-top > :is(.menu-btn, .lang) { flex: none; }
+.voice { min-width: 0; }
+.voice-join span { line-height: 1.05; text-align: center; }
+@media (max-width: 379px) { body.is-glass .voice .voice-join { padding-inline: 8px; font-size: 13.5px; } .voice-join svg { display: none; } }
+/* ---------- somebody else's card, shown to everybody (js/opened.js) ---------- */
+.opened { --card-w: min(230px, 60vw, calc((100vh - 370px) * 63 / 88)); position: fixed; left: 50%; top: 45%; z-index: 8; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: 94vw; pointer-events: none; perspective: 1200px; }
+.opened[hidden] { display: none; }
+.opened-name { margin: 0; max-width: min(340px, 92vw); padding: 9px 16px 6px; font: 700 19px/1.2 var(--ft); color: #fff; text-align: center; overflow-wrap: anywhere; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9, 0 8px 22px rgba(0, 0, 0, .6); }
+.opened-card { position: relative; width: var(--card-w); aspect-ratio: 63 / 88; transform-style: preserve-3d; cursor: pointer; pointer-events: auto; animation: openedTurn 620ms cubic-bezier(.4, .05, .3, 1) both; filter: none; }
+/* never in the way: on your own turn, on the flat screen, and while you are reading or choosing something, taps go through */
+.opened.is-through .opened-card, body.is-flat .opened-card, body:has(.g3:is(.has-over, .has-see, .has-look, .has-lift, .is-aiming), .menu) .opened-card { pointer-events: none; }
+.opened-card .bk-card { --card-w: inherit; width: 100%; }
+.opened-front, .opened-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.opened-back { transform: rotateY(180deg); }
+.opened .ink.is-new { animation-delay: 620ms; }
+@keyframes openedTurn { from { transform: rotateY(180deg) scale(.8); } to { transform: rotateY(360deg); } }
+@media (min-width: 1024px) { .opened { --card-w: min(300px, calc((100vh - 420px) * 63 / 88)); top: 42%; } }
+@media (prefers-reduced-motion: reduce) { .opened-card, .opened .ink.is-new { animation: none; } }

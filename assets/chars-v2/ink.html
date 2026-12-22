@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunker: ink cartoon styles D1 to D4</title>
+<style>
+  body { margin: 0; background: #151714; color: #e9e1cd; font: 16px/1.45 "Courier New", monospace; padding: 20px; }
+  h1 { font: 600 26px/1.2 system-ui, sans-serif; margin: 0 0 6px; }
+  p { margin: 0 0 18px; color: #a9a291; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 1200px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .box { border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px #2c332d;
+         background: radial-gradient(ellipse at 50% 8%, #5a4529 0%, #23231c 55%, #131512 100%); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 14px 10px 0; position: relative; }
+  .pair::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14%;
+                 background: linear-gradient(#3a2416, #24160d); border-top: 3px solid #5a3a22; }
+  .pair img { width: 100%; height: auto; display: block; transform-origin: 50% 100%;
+              animation: breathe 4.2s ease-in-out infinite; }
+  .pair img:nth-child(2) { animation-delay: -1.7s; }
+  @keyframes breathe { 0%, 100% { transform: scale(1, 1) rotate(0); } 50% { transform: scale(1.008, 1.018) rotate(.4deg); } }
+  @media (prefers-reduced-motion: reduce) { .pair img { animation: none; } }
+  .meta { padding: 10px 14px 14px; }
+  .meta b { font: 600 20px system-ui, sans-serif; display: block; margin-bottom: 4px; }
+  .meta span { color: #a9a291; }
+  h2 { font: 600 20px system-ui, sans-serif; margin: 28px 0 8px; }
+  .old { display: flex; gap: 10px; align-items: end; }
+  .old img { width: 150px; background: #f3efe6; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Ink cartoon styles D1 to D4</h1>
+<p>Your style D drawing was the starting point, finished as proper hand-inked cartoon art in four ways. The cartoon proportions stay the same. Each style shows the masked player and the revealed cook.</p>
+<div class="grid">
+  <div class="box"><div class="pair"><img src="ink/d1-hazmat.webp" alt="Hazmat, D1"><img src="ink/d1-cook.webp" alt="Cook, D1"></div>
+    <div class="meta"><b>D1. Bold brush ink</b><span>Thick brush outlines, solid black shadows, flat colour. The strongest read on a phone.</span></div></div>
+  <div class="box"><div class="pair"><img src="ink/d2-hazmat.webp" alt="Hazmat, D2"><img src="ink/d2-cook.webp" alt="Cook, D2"></div>
+    <div class="meta"><b>D2. Pen and cross-hatching</b><span>Fine pen lines, hatched shadows, like a classic comic strip. The most detail.</span></div></div>
+  <div class="box"><div class="pair"><img src="ink/d3-hazmat.webp" alt="Hazmat, D3"><img src="ink/d3-cook.webp" alt="Cook, D3"></div>
+    <div class="meta"><b>D3. Rough print</b><span>Scratchy dry-brush lines, splatter, slightly off-register colour on cream paper. The grittiest.</span></div></div>
+  <div class="box"><div class="pair"><img src="ink/d4-hazmat.webp" alt="Hazmat, D4"><img src="ink/d4-cook.webp" alt="Cook, D4"></div>
+    <div class="meta"><b>D4. Animated series</b><span>Clean outlines, two-tone cel shading, a few hatch strokes. The most polished and friendly.</span></div></div>
+</div>
+<h2>Starting point (your pick D)</h2>
+<div class="old"><img src="ink-ref-hazmat.png" alt="Original D hazmat drawing"><img src="ink-ref-cook.png" alt="Original D cook drawing"></div>
+</body>
+</html>

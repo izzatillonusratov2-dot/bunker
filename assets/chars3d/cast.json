@@ -1,0 +1,1078 @@
+[
+{
+"id": "surgeon",
+"en": "Surgeon",
+"uz": "Jarroh",
+"sex": "m",
+"scale": 1,
+"fat": 0.967,
+"pace": 0.94,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browDown": 0.05,
+"lids": 0.1
+},
+"lines": [
+[
+"I have not slept since Tuesday. My hands are steady.",
+"talk"
+],
+[
+"You will need me. Probably at night.",
+"stern"
+],
+[
+"Relax. I have only lost two.",
+"smug"
+]
+],
+"v": 1797909268
+},
+{
+"id": "nurse",
+"en": "Nurse",
+"uz": "Hamshira",
+"sex": "f",
+"scale": 0.95,
+"fat": 0.933,
+"pace": 1.03,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.18,
+"browUpL": 0.12
+},
+"lines": [
+[
+"I set bones. I pull teeth. I deliver babies.",
+"talk"
+],
+[
+"Sit down. This will hurt a little.",
+"smug"
+],
+[
+"I weighed him yesterday. He eats for three.",
+"smug"
+]
+],
+"v": 1797909268
+},
+{
+"id": "vet",
+"en": "Vet",
+"uz": "Veterinar",
+"sex": "f",
+"scale": 0.95,
+"fat": 0.917,
+"pace": 1.05,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.22,
+"browUp": 0.08
+},
+"lines": [
+[
+"Animals never lie about their age.",
+"warm"
+],
+[
+"I once did an operation on a camel. You are easier.",
+"smug"
+],
+[
+"He stays. The tortoise, I mean.",
+"talk"
+]
+],
+"v": 1797909268
+},
+{
+"id": "dentist",
+"en": "Dentist",
+"uz": "Stomatolog",
+"sex": "m",
+"scale": 1,
+"fat": 0.967,
+"pace": 1.1,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.4,
+"browUp": 0.1
+},
+"lines": [
+[
+"Open wide. Wider. That is the door.",
+"smug"
+],
+[
+"Sugar will be rationed. You are welcome.",
+"warm"
+],
+[
+"I can smell a cavity from here.",
+"talk"
+]
+],
+"v": 1797909322
+},
+{
+"id": "pharmacist",
+"en": "Pharmacist",
+"uz": "Farmatsevt",
+"sex": "f",
+"scale": 0.93,
+"fat": 0.917,
+"pace": 0.97,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUpL": 0.25,
+"mouthPress": 0.15
+},
+"lines": [
+[
+"Twice a day, after food. There is no food.",
+"talk"
+],
+[
+"I know what every one of you takes.",
+"smug"
+],
+[
+"The label says keep away from children. And from you.",
+"stern"
+]
+],
+"v": 1797909322
+},
+{
+"id": "psychologist",
+"en": "Psychologist",
+"uz": "Psixolog",
+"sex": "m",
+"scale": 1,
+"fat": 0.967,
+"pace": 0.88,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browSad": 0.15,
+"browUp": 0.12
+},
+"lines": [
+[
+"And how does the apocalypse make you feel?",
+"warm"
+],
+[
+"Interesting. You sat next to the food.",
+"smug"
+],
+[
+"Nobody is voting against you. They are voting for themselves.",
+"talk"
+]
+],
+"v": 1797909322
+},
+{
+"id": "electrician",
+"en": "Electrician",
+"uz": "Elektrik",
+"sex": "m",
+"scale": 1,
+"fat": 0.967,
+"pace": 1.08,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.35,
+"browUpL": 0.2
+},
+"lines": [
+[
+"Red wire, blue wire. One of them is a surprise.",
+"smug"
+],
+[
+"I was only electrocuted twice this year.",
+"warm"
+],
+[
+"No me, no light. Think about it.",
+"stern"
+]
+],
+"v": 1797909375
+},
+{
+"id": "plumber",
+"en": "Plumber",
+"uz": "Santexnik",
+"sex": "m",
+"scale": 1,
+"fat": 1.05,
+"pace": 0.92,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.1,
+"browUp": 0.05
+},
+"lines": [
+[
+"Water always wins. I just negotiate.",
+"talk"
+],
+[
+"Do not flush that.",
+"stern"
+],
+[
+"I fixed the toilet. You should all be crying.",
+"warm"
+]
+],
+"v": 1797909335
+},
+{
+"id": "civileng",
+"en": "Civil engineer",
+"uz": "Qurilish muhandisi",
+"sex": "f",
+"scale": 0.96,
+"fat": 0.917,
+"pace": 1.0,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browDown": 0.08,
+"mouthPress": 0.12
+},
+"lines": [
+[
+"This wall holds. That wall is a rumour.",
+"talk"
+],
+[
+"Who signed off on this ceiling?",
+"angry"
+],
+[
+"I need four people. Quiet ones.",
+"stern"
+]
+],
+"v": 1797909376
+},
+{
+"id": "mecheng",
+"en": "Mechanical engineer",
+"uz": "Mexanika muhandisi",
+"sex": "m",
+"scale": 0.95,
+"fat": 0.883,
+"pace": 1.14,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUp": 0.25,
+"browSad": 0.12
+},
+"lines": [
+[
+"Technically, I am still in my second year.",
+"worry"
+],
+[
+"I watched a video about this.",
+"talk"
+],
+[
+"It will work. In theory. In the book.",
+"warm"
+]
+],
+"v": 1797909206
+},
+{
+"id": "locksmith",
+"en": "Locksmith",
+"uz": "Qulfsoz usta",
+"sex": "m",
+"scale": 0.95,
+"fat": 0.883,
+"pace": 0.9,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUpL": 0.3,
+"smileL": 0.2
+},
+"lines": [
+[
+"Every door opens. Some of them complain.",
+"smug"
+],
+[
+"I had the key to this place before you were born.",
+"talk"
+],
+[
+"Your lock is an insult to locks.",
+"stern"
+]
+],
+"v": 1797909388
+},
+{
+"id": "tailor",
+"en": "Tailor",
+"uz": "Tikuvchi",
+"sex": "f",
+"scale": 0.94,
+"fat": 0.933,
+"pace": 1.02,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUpL": 0.2,
+"mouthPress": 0.1
+},
+"lines": [
+[
+"I can see everything about you from that collar.",
+"smug"
+],
+[
+"Forty-two waist. No, forty-four. Sorry.",
+"talk"
+],
+[
+"One blanket, six coats. Ask me nicely.",
+"warm"
+]
+],
+"v": 1797909428
+},
+{
+"id": "farmer",
+"en": "Farmer",
+"uz": "Fermer",
+"sex": "m",
+"scale": 1,
+"fat": 1.05,
+"pace": 0.9,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.18
+},
+"lines": [
+[
+"Plant it, wait, eat it. That is my whole plan.",
+"talk"
+],
+[
+"You have never carried water, have you?",
+"smug"
+],
+[
+"Give me one window and some soil.",
+"warm"
+]
+],
+"v": 1797909389
+},
+{
+"id": "chef",
+"en": "Chef",
+"uz": "Oshpaz",
+"sex": "m",
+"scale": 1,
+"fat": 1.017,
+"pace": 1.02,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browDown": 0.12,
+"smile": 0.08
+},
+"lines": [
+[
+"Today: soup. Tomorrow: also soup.",
+"talk"
+],
+[
+"Who touched my knife?",
+"angry"
+],
+[
+"Season it with fear. Works every time.",
+"smug"
+]
+],
+"v": 1797909441
+},
+{
+"id": "butcher",
+"en": "Butcher",
+"uz": "Qassob",
+"sex": "m",
+"scale": 1.03,
+"fat": 1.117,
+"pace": 0.9,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browDown": 0.1
+},
+"lines": [
+[
+"I do not waste anything. Remember that.",
+"stern"
+],
+[
+"Nice shoulders. Good marbling.",
+"smug"
+],
+[
+"Rats are meat. Do not be a baby.",
+"talk"
+]
+],
+"v": 1797909402
+},
+{
+"id": "baker",
+"en": "Baker",
+"uz": "Novvoy",
+"sex": "f",
+"scale": 0.95,
+"fat": 1.017,
+"pace": 1.04,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.35,
+"browUp": 0.08
+},
+"lines": [
+[
+"Eat, eat. You are all bones.",
+"warm"
+],
+[
+"Bread first. Then the end of the world.",
+"talk"
+],
+[
+"Whoever voted for me gets the burnt one.",
+"smug"
+]
+],
+"v": 1797909455
+},
+{
+"id": "beekeeper",
+"en": "Beekeeper",
+"uz": "Asalarichi",
+"sex": "m",
+"scale": 1,
+"fat": 0.967,
+"pace": 0.86,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.15,
+"lids": 0.1
+},
+"lines": [
+[
+"The bees voted. They want me to stay.",
+"smug"
+],
+[
+"Move slowly. Breathe. Good.",
+"warm"
+],
+[
+"I have been stung four thousand times. Try me.",
+"stern"
+]
+],
+"v": 1797909482
+},
+{
+"id": "hunter",
+"en": "Hunter",
+"uz": "Ovchi",
+"sex": "m",
+"scale": 1,
+"fat": 1.033,
+"pace": 0.92,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browDown": 0.12
+},
+"lines": [
+[
+"Three days in the snow. I ate the map.",
+"talk"
+],
+[
+"I hear better than you see.",
+"stern"
+],
+[
+"The duck is not real. The gun is.",
+"smug"
+]
+],
+"v": 1797909470
+},
+{
+"id": "soldier",
+"en": "Soldier",
+"uz": "Askar",
+"sex": "f",
+"scale": 0.97,
+"fat": 0.95,
+"pace": 1.05,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browDown": 0.06,
+"mouthPress": 0.12
+},
+"lines": [
+[
+"I sleep four hours. The rest is watch.",
+"talk"
+],
+[
+"Ration cards. Now.",
+"angry"
+],
+[
+"Follow orders and nobody gets eaten.",
+"stern"
+]
+],
+"v": 1797909468
+},
+{
+"id": "police",
+"en": "Police officer",
+"uz": "Militsioner",
+"sex": "m",
+"scale": 1,
+"fat": 1.0,
+"pace": 0.96,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.25,
+"browUp": 0.05
+},
+"lines": [
+[
+"Documents. And the sandwich.",
+"stern"
+],
+[
+"We can solve this right here, between us.",
+"smug"
+],
+[
+"Nobody leaves. Nobody was leaving, but still.",
+"talk"
+]
+],
+"v": 1797909521
+},
+{
+"id": "guard",
+"en": "Security guard",
+"uz": "Savdo markazi qo'riqchisi",
+"sex": "m",
+"scale": 1.0,
+"fat": 1.033,
+"pace": 0.96,
+"punch": 1.12,
+"mouth": 1.25,
+"face": {
+"browDown": 0.12
+},
+"lines": [
+[
+"I can fix a door. I can shoot. And I barely eat.",
+"talk"
+],
+[
+"That is muscle.",
+"stern"
+],
+[
+"Whoever votes for me sleeps outside. Remember that.",
+"angry"
+]
+],
+"v": 1797909498
+},
+{
+"id": "chemist",
+"en": "Chemist",
+"uz": "Kimyogar",
+"sex": "f",
+"scale": 0.95,
+"fat": 0.917,
+"pace": 1.16,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUp": 0.2,
+"smile": 0.2
+},
+"lines": [
+[
+"Water, vodka, fuel. Same bottle, small differences.",
+"smug"
+],
+[
+"It is only a little bit on fire.",
+"warm"
+],
+[
+"Nobody sneeze.",
+"worry"
+]
+],
+"v": 1797909205
+},
+{
+"id": "biologist",
+"en": "Biologist",
+"uz": "Biolog",
+"sex": "m",
+"scale": 0.99,
+"fat": 0.967,
+"pace": 0.98,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUp": 0.1,
+"smile": 0.12
+},
+"lines": [
+[
+"Technically, mould is a friend.",
+"warm"
+],
+[
+"I named the plant. Do not get attached.",
+"talk"
+],
+[
+"We are the invasive species here.",
+"smug"
+]
+],
+"v": 1797909536
+},
+{
+"id": "physicist",
+"en": "Nuclear physicist",
+"uz": "Yadro fizigi",
+"sex": "m",
+"scale": 0.94,
+"fat": 0.867,
+"pace": 0.95,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUp": 0.25,
+"browSad": 0.1
+},
+"lines": [
+[
+"It is perfectly safe. I glow anyway.",
+"warm"
+],
+[
+"In fourteen thousand years this will be funny.",
+"smug"
+],
+[
+"I pressed one button. One.",
+"worry"
+]
+],
+"v": 1797909552
+},
+{
+"id": "developer",
+"en": "Software developer",
+"uz": "Dasturchi",
+"sex": "f",
+"scale": 0.94,
+"fat": 0.85,
+"pace": 1.1,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"lids": 0.2,
+"browDown": 0.05
+},
+"lines": [
+[
+"It works on my machine. Is there a machine?",
+"talk"
+],
+[
+"I closed the hatch. It is a feature.",
+"smug"
+],
+[
+"Is there wifi? I am asking for everyone.",
+"worry"
+]
+],
+"v": 1797909575
+},
+{
+"id": "teacher",
+"en": "School teacher",
+"uz": "Maktab o'qituvchisi",
+"sex": "f",
+"scale": 0.95,
+"fat": 0.933,
+"pace": 0.96,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"mouthPress": 0.15,
+"browUp": 0.1
+},
+"lines": [
+[
+"I will wait until everyone is quiet.",
+"stern"
+],
+[
+"There are no stupid questions. That was close.",
+"smug"
+],
+[
+"Raise your hand. Good. Now vote.",
+"talk"
+]
+],
+"v": 1797909588
+},
+{
+"id": "comedian",
+"en": "Stand-up comedian",
+"uz": "Stend-ap komik",
+"sex": "m",
+"scale": 0.99,
+"fat": 0.933,
+"pace": 1.14,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.3,
+"browUpL": 0.35
+},
+"lines": [
+[
+"Good evening, bunker! Anyone here from outside?",
+"warm"
+],
+[
+"I am here all week. We all are.",
+"smug"
+],
+[
+"Tough crowd. Small, dying crowd.",
+"talk"
+]
+],
+"v": 1797909606
+},
+{
+"id": "tamada",
+"en": "Wedding toastmaster",
+"uz": "To'y tamadasi",
+"sex": "m",
+"scale": 1,
+"fat": 1.05,
+"pace": 0.94,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.4,
+"browUp": 0.1
+},
+"lines": [
+[
+"Dear guests! A toast to those still inside!",
+"warm"
+],
+[
+"I can talk for five hours without water.",
+"smug"
+],
+[
+"Sit. The speech is not finished.",
+"stern"
+]
+],
+"v": 1797909628
+},
+{
+"id": "bartender",
+"en": "Bartender",
+"uz": "Barmen",
+"sex": "f",
+"scale": 0.96,
+"fat": 0.917,
+"pace": 1.0,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.35,
+"lids": 0.12
+},
+"lines": [
+[
+"You look like a double.",
+"smug"
+],
+[
+"I hear everything. I pour, I listen.",
+"talk"
+],
+[
+"Last orders. I mean it this time.",
+"stern"
+]
+],
+"v": 1797909641
+},
+{
+"id": "influencer",
+"en": "TikTok influencer",
+"uz": "TikTok blogeri",
+"sex": "f",
+"scale": 0.93,
+"fat": 0.833,
+"pace": 1.18,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.35,
+"browUp": 0.15
+},
+"lines": [
+[
+"Hi guys! Day one of being locked underground!",
+"warm"
+],
+[
+"If you vote me out, I post it.",
+"smug"
+],
+[
+"The light in here is a crime.",
+"worry"
+]
+],
+"v": 1797909206
+},
+{
+"id": "crypto",
+"en": "Crypto trader",
+"uz": "Kripto treyder",
+"sex": "m",
+"scale": 0.99,
+"fat": 0.967,
+"pace": 1.12,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.45,
+"browUpL": 0.2
+},
+"lines": [
+[
+"The world ended. Great time to buy.",
+"smug"
+],
+[
+"I am not poor. It is a dip.",
+"worry"
+],
+[
+"I will pay you double. Later.",
+"warm"
+]
+],
+"v": 1797909659
+},
+{
+"id": "lawyer",
+"en": "Lawyer",
+"uz": "Advokat",
+"sex": "f",
+"scale": 0.95,
+"fat": 0.917,
+"pace": 1.02,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"browUpL": 0.25,
+"mouthPress": 0.08
+},
+"lines": [
+[
+"My client is me. And I am innocent.",
+"smug"
+],
+[
+"I object. To all of you.",
+"angry"
+],
+[
+"Read the small print on that door.",
+"stern"
+]
+],
+"v": 1797909680
+},
+{
+"id": "politician",
+"en": "Politician",
+"uz": "Siyosatchi",
+"sex": "m",
+"scale": 1,
+"fat": 0.983,
+"pace": 0.9,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.35,
+"browUp": 0.1
+},
+"lines": [
+[
+"I promise three meals a day. Starting next year.",
+"warm"
+],
+[
+"I did not touch the canned meat.",
+"worry"
+],
+[
+"My door is always open. This one is not.",
+"smug"
+]
+],
+"v": 1797909694
+},
+{
+"id": "taxi",
+"en": "Taxi driver",
+"uz": "Taksi haydovchisi",
+"sex": "m",
+"scale": 1,
+"fat": 0.983,
+"pace": 1.04,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.25,
+"browDown": 0.05
+},
+"lines": [
+[
+"I drove three presidents. All of them tipped badly.",
+"talk"
+],
+[
+"Short way or beautiful way?",
+"smug"
+],
+[
+"Close the door softly. Softly!",
+"angry"
+]
+],
+"v": 1797909712
+},
+{
+"id": "archaeologist",
+"en": "Archaeologist",
+"uz": "Arxeolog",
+"sex": "f",
+"scale": 0.96,
+"fat": 0.917,
+"pace": 1.0,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smileL": 0.28,
+"browUpL": 0.15
+},
+"lines": [
+[
+"Every civilisation thinks it is the last one.",
+"smug"
+],
+[
+"Careful. That is older than your country.",
+"stern"
+],
+[
+"In a thousand years I dig you up. With a brush.",
+"warm"
+]
+],
+"v": 1797909733
+},
+{
+"id": "pilot",
+"en": "Airline pilot",
+"uz": "Uchuvchi",
+"sex": "f",
+"scale": 0.97,
+"fat": 0.917,
+"pace": 0.97,
+"punch": 1,
+"mouth": 1.15,
+"face": {
+"smile": 0.18,
+"browUpL": 0.12
+},
+"lines": [
+[
+"This is your captain. We are not taking off.",
+"smug"
+],
+[
+"Mild turbulence. Some screaming.",
+"talk"
+],
+[
+"I land everything. Even arguments.",
+"stern"
+]
+],
+"v": 1797909748
+}
+]

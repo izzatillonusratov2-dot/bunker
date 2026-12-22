@@ -1,0 +1,354 @@
+/*
+ * BUNKER — host. Runs inside the host player's tab and is the authority for the room.
+ * Wraps the engine: lobby, intents -> engine, timers, per-player views, heartbeat,
+ * reconnect by token, kick, offline handling, bots (local mode), and save/restore so a
+ * host refresh doesn't end the game.
+ */
+(function (root) {
+  "use strict";
+  const E = root.BUNKER_ENGINE;
+  const Net = root.BUNKER_NET;
+
+  const MAX_PLAYERS = 12;
+  const SAVE_KEY = "bunker-host";
+  const OFFLINE_MS = 10000;
+
+  function createHost(opts) {
+    // opts: { code, name, token, local, dev, onLocal(msg), restore }
+    const minPlayers = opts.local || opts.dev ? 2 : 4;
+    const H = {
+      code: opts.code,
+      local: !!opts.local,
+      hostId: null,
+      players: [], // {id, name, token, online, bot, lastSeen}
+      settings: { timers: false, turnTime: 60, discussTime: 120, actions: true },
+      game: null,
+      rngState: null,
+      conns: new Map(), // connId -> playerId
+      net: null,
+      timers: [],
+      botTimers: new Map(),
+      destroyed: false,
+      voice: {} // playerId -> { muted, n }: who is in the voice room
+    };
+    let rng = null;
+
+    if (opts.restore) {
+      const r = opts.restore;
+      H.code = r.code; H.hostId = r.hostId; H.players = r.players.map((p) => Object.assign({}, p, { online: true, lastSeen: Date.now() }));
+      H.settings = Object.assign({ timers: false }, r.settings); H.game = r.game; H.rngState = r.rngState;
+      if (H.game) { rng = E.makeRng(1); rng.setState(r.rngState); }
+    } else {
+      H.hostId = "h-" + Net.randomId(5);
+      H.players.push({ id: H.hostId, name: opts.name, token: opts.token, online: true, bot: false, lastSeen: Date.now() });
+    }
+
+    /* ---------- persistence ---------- */
+    function save() {
+      try {
+        const data = {
+          code: H.code, hostId: H.hostId, local: H.local, settings: H.settings,
+          players: H.players.map((p) => ({ id: p.id, name: p.name, token: p.token, bot: p.bot })),
+          game: H.game, rngState: rng ? rng.getState() : null, savedAt: Date.now(), hostToken: H.players[0] && H.players.find((p) => p.id === H.hostId).token
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      } catch (e) { /* storage full or blocked */ }
+    }
+
+    /* ---------- views ---------- */
+    const P = (id) => H.players.find((p) => p.id === id);
+    function meta(pid) {
+      return {
+        code: H.code, hostId: H.hostId, you: pid, local: H.local, min: minPlayers, max: MAX_PLAYERS,
+        roster: H.players.map((p) => ({ id: p.id, name: p.name, online: !!p.online, bot: !!p.bot, isHost: p.id === H.hostId })),
+        settings: H.settings
+      };
+    }
+    function viewOf(pid) {
+      const m = meta(pid);
+      if (!H.game) return Object.assign({ phase: "lobby" }, m);
+      return Object.assign(E.viewFor(H.game, pid), { meta: m });
+    }
+    function eventsFor(pid, events) {
+      return (events || []).filter((e) => !e.to || e.to === pid);
+    }
+    function sendTo(pid, events) {
+      const p = P(pid);
+      if (!p || p.bot) return;
+      const msg = { t: "view", view: viewOf(pid), events: eventsFor(pid, events), now: Date.now() };
+      if (pid === H.hostId) { opts.onLocal && opts.onLocal(msg); return; }
+      H.conns.forEach((owner, connId) => { if (owner === pid) H.net.send(connId, msg); });
+    }
+    function broadcast(events) {
+      H.players.forEach((p) => sendTo(p.id, events));
+      save();
+      scheduleBots();
+    }
+    function toast(pid, key, vars) {
+      const msg = { t: "toast", key, vars: vars || {} };
+      if (pid === H.hostId) { opts.onLocal && opts.onLocal(msg); return; }
+      H.conns.forEach((owner, connId) => { if (owner === pid) H.net.send(connId, msg); });
+    }
+    function errorTo(pid, key) {
+      const msg = { t: "error", key };
+      if (pid === H.hostId) { opts.onLocal && opts.onLocal(msg); return; }
+      H.conns.forEach((owner, connId) => { if (owner === pid) H.net.send(connId, msg); });
+    }
+
+    /* ---------- voice: the host keeps the list and passes notes, the sound goes from player to player ---------- */
+    function post(pid, msg) {
+      if (pid === H.hostId) { opts.onLocal && opts.onLocal(msg); return; }
+      H.conns.forEach((owner, connId) => { if (owner === pid) H.net.send(connId, msg); });
+    }
+    // the host's own page comes last: it answers at once, and the others should have the list by then
+    function voiceList() {
+      H.players.filter((p) => !p.bot).sort((a, b) => (a.id === H.hostId) - (b.id === H.hostId)).forEach((p) => post(p.id, { t: "voice", members: Object.assign({}, H.voice) }));
+    }
+    function voiceOut(pid) { if (H.voice[pid]) { delete H.voice[pid]; voiceList(); } }
+    function voiceIn(pid, msg) {
+      if (!P(pid)) return;
+      if (msg.t === "voice") {
+        if (msg.on) { H.voice[pid] = { muted: !!msg.muted, n: Number(msg.n) || 0 }; voiceList(); }
+        else voiceOut(pid);
+      } else if (msg.t === "rtc" && H.voice[pid] && H.voice[msg.to]) post(msg.to, { t: "rtc", from: pid, data: msg.data });
+    }
+
+    /* ---------- engine ---------- */
+    function applyGame(intent) {
+      if (!H.game) return null;
+      const r = E.apply(H.game, intent, Date.now(), rng);
+      const changed = r.state !== H.game;
+      H.game = r.state;
+      const errs = r.events.filter((e) => e.t === "error");
+      errs.forEach((e) => { if (e.to) errorTo(e.to, e.key); });
+      const rest = r.events.filter((e) => e.t !== "error");
+      if (changed) broadcast(rest);
+      return r;
+    }
+
+    /* ---------- intents ---------- */
+    function handleIntent(pid, intent) {
+      if (!intent || typeof intent.type !== "string") return;
+      const isHost = pid === H.hostId;
+      const it = Object.assign({}, intent, { pid });
+      switch (intent.type) {
+        case "settings": {
+          if (!isHost || H.game) return;
+          const s = intent.settings || {};
+          if ([30, 45, 60, 90, 120].includes(s.turnTime)) H.settings.turnTime = s.turnTime;
+          if ([60, 90, 120, 180, 240].includes(s.discussTime)) H.settings.discussTime = s.discussTime;
+          if (typeof s.actions === "boolean") H.settings.actions = s.actions;
+          if (typeof s.timers === "boolean") H.settings.timers = s.timers;
+          broadcast();
+          return;
+        }
+        case "addBot": {
+          if (!isHost || H.game || !H.local) return;
+          if (H.players.length >= MAX_PLAYERS) return errorTo(pid, "errFull");
+          const n = H.players.filter((p) => p.bot).length + 1;
+          const names = root.BUNKER_BOTNAMES || ["Bot"];
+          const name = names[(n - 1) % names.length] + (n > names.length ? " " + Math.ceil(n / names.length) : "");
+          H.players.push({ id: "b-" + Net.randomId(4), name, token: null, online: true, bot: true, lastSeen: Date.now() });
+          broadcast();
+          return;
+        }
+        case "kick": {
+          if (!isHost || intent.target === H.hostId) return;
+          const t = P(intent.target);
+          if (!t) return;
+          toast(t.id, "errKicked");
+          voiceOut(t.id);
+          H.conns.forEach((owner, connId) => { if (owner === t.id) { H.net.send(connId, { t: "kicked" }); H.net.drop(connId); H.conns.delete(connId); } });
+          if (!H.game) {
+            H.players = H.players.filter((p) => p.id !== t.id);
+            broadcast();
+          } else {
+            t.kicked = true; t.online = false; t.token = null;
+            applyGame({ type: "kick", pid: t.id });
+          }
+          return;
+        }
+        case "start": {
+          if (!isHost || H.game) return;
+          if (H.players.length < minPlayers) return errorTo(pid, "needMoreErr");
+          const seed = (Math.random() * 4294967295) >>> 0;
+          rng = E.makeRng(seed);
+          const seats = H.players.map((p) => ({ id: p.id, name: p.name }));
+          H.game = E.createGame(seats, H.settings, rng);
+          H.players.forEach((p) => { if (!p.online && !p.bot) H.game = E.apply(H.game, { type: "setOnline", pid: p.id, online: false }, Date.now(), rng).state; });
+          broadcast([{ t: "start" }]);
+          return;
+        }
+        case "playAgain": {
+          if (!isHost || !H.game || H.game.phase !== "end") return;
+          H.game = null; rng = null;
+          H.players = H.players.filter((p) => !p.kicked);
+          broadcast([{ t: "lobby" }]);
+          return;
+        }
+        case "skip": case "addTime": case "pause": case "resume": {
+          if (!isHost) return;
+          applyGame({ type: intent.type });
+          return;
+        }
+        case "nextPlayer": case "startDiscussion": case "startVote": case "closeVote":
+        case "nextRound": case "endDefense": case "closeResult": {
+          if (!isHost) return;
+          applyGame({ type: intent.type, pid });
+          return;
+        }
+        case "tick": case "setOnline": return; // engine-internal, never from a client
+        default: {
+          if (!H.game) return;
+          applyGame(it);
+        }
+      }
+    }
+
+    /* ---------- connections ---------- */
+    function onConnect(connId) { H.conns.set(connId, null); }
+    function onData(connId, msg) {
+      if (!msg || typeof msg !== "object") return;
+      const pid = H.conns.get(connId);
+      if (msg.t === "hello") return hello(connId, msg);
+      if (!pid) return;
+      const p = P(pid);
+      if (!p) return;
+      p.lastSeen = Date.now();
+      if (!p.online) setOnline(p, true);
+      if (msg.t === "ping") { H.net.send(connId, { t: "pong" }); return; }
+      if (msg.t === "intent") handleIntent(pid, msg.intent);
+      if (msg.t === "voice" || msg.t === "rtc") voiceIn(pid, msg);
+      if (msg.t === "leave") {
+        H.conns.delete(connId);
+        voiceOut(pid);
+        if (!H.game) { H.players = H.players.filter((x) => x.id !== pid); broadcast(); }
+        else setOnline(p, false);
+      }
+    }
+    function onClose(connId) {
+      const pid = H.conns.get(connId);
+      H.conns.delete(connId);
+      if (!pid) return;
+      const still = Array.from(H.conns.values()).includes(pid);
+      const p = P(pid);
+      if (p && !still) setOnline(p, false);
+    }
+    function hello(connId, msg) {
+      const name = String(msg.name || "").trim().slice(0, 24);
+      const token = String(msg.token || "").slice(0, 64);
+      let p = token ? H.players.find((x) => x.token && x.token === token && !x.bot) : null;
+      if (p && p.id === H.hostId) p = null; // the host seat can't be claimed remotely
+      if (p) {
+        H.conns.set(connId, p.id);
+        p.lastSeen = Date.now();
+        if (name) p.name = name;
+        setOnline(p, true, true);
+        toast(p.id, "reconnected");
+        sendTo(p.id);
+        delete H.voice[p.id]; // a reloaded page has no microphone; one that only lost the line says so again
+        voiceList();
+        return;
+      }
+      if (H.game) { H.net.send(connId, { t: "error", key: "errStarted", fatal: true }); H.net.drop(connId); return; }
+      if (H.players.length >= MAX_PLAYERS) { H.net.send(connId, { t: "error", key: "errFull", fatal: true }); H.net.drop(connId); return; }
+      if (!name) { H.net.send(connId, { t: "error", key: "errName", fatal: true }); H.net.drop(connId); return; }
+      p = { id: "p-" + Net.randomId(5), name, token, online: true, bot: false, lastSeen: Date.now() };
+      H.players.push(p);
+      H.conns.set(connId, p.id);
+      broadcast();
+      post(p.id, { t: "voice", members: H.voice });
+    }
+    function setOnline(p, on, force) {
+      if (p.online === on && !force) return;
+      p.online = on;
+      if (!on) voiceOut(p.id);
+      if (H.game) applyGame({ type: "setOnline", pid: p.id, online: on });
+      broadcast();
+    }
+
+    /* ---------- timers ---------- */
+    function tick() {
+      if (H.destroyed) return;
+      const now = Date.now();
+      H.players.forEach((p) => {
+        if (p.bot || p.id === H.hostId || !p.online) return;
+        if (now - p.lastSeen > OFFLINE_MS) setOnline(p, false);
+      });
+      if (H.game && H.game.deadline != null && !H.game.paused && now >= H.game.deadline) applyGame({ type: "tick" });
+    }
+    function heartbeat() {
+      H.conns.forEach((pid, connId) => { if (pid) H.net.send(connId, { t: "ping", now: Date.now() }); });
+    }
+
+    /* ---------- bots ---------- */
+    function scheduleBots() {
+      if (!H.local || !H.game || !root.BUNKER_BOTS) return;
+      H.players.forEach((p) => {
+        if (!p.bot || H.botTimers.has(p.id)) return;
+        const view = E.viewFor(H.game, p.id);
+        const plan = root.BUNKER_BOTS.decide(view, p.id);
+        if (!plan) return;
+        const t = setTimeout(() => {
+          H.botTimers.delete(p.id);
+          if (H.destroyed || !H.game) return;
+          const fresh = root.BUNKER_BOTS.decide(E.viewFor(H.game, p.id), p.id);
+          if (fresh) handleIntent(p.id, fresh.intent);
+          scheduleBots();
+        }, plan.delay);
+        H.botTimers.set(p.id, t);
+      });
+    }
+
+    /* ---------- start ---------- */
+    function startNet(attempt) {
+      H.net = Net.host(H.code, {
+        onOpen() {
+          opts.onReady && opts.onReady(H.code);
+          broadcast();
+        },
+        onConnect, onData, onClose,
+        onError(key) {
+          if (key === "idTaken") {
+            if (opts.restore && attempt < 8) { setTimeout(() => startNet(attempt + 1), 2500); return; }
+            if (!opts.restore && attempt < 5) { H.code = Net.randomCode(); startNet(attempt + 1); return; }
+            opts.onFatal && opts.onFatal("errNetwork");
+            return;
+          }
+          opts.onFatal && opts.onFatal(key);
+        }
+      }, H.local);
+    }
+    startNet(0);
+    H.timers.push(setInterval(tick, 250));
+    H.timers.push(setInterval(heartbeat, 3000));
+
+    return {
+      get code() { return H.code; },
+      get hostId() { return H.hostId; },
+      intent(intent) { handleIntent(H.hostId, intent); },
+      refresh() { sendTo(H.hostId); },
+      voice(msg) { voiceIn(H.hostId, msg); },
+      close() {
+        H.destroyed = true;
+        H.conns.forEach((pid, connId) => H.net && H.net.send(connId, { t: "bye" }));
+        H.timers.forEach(clearInterval);
+        H.botTimers.forEach(clearTimeout);
+        setTimeout(() => H.net && H.net.close(), 150);
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ }
+      },
+      _debug: H
+    };
+  }
+
+  function savedHost() {
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (!d || !d.code || Date.now() - d.savedAt > 6 * 3600 * 1000) return null;
+      return d;
+    } catch (e) { return null; }
+  }
+  function clearSaved() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } }
+
+  root.BUNKER_HOST = { createHost, savedHost, clearSaved, MAX_PLAYERS };
+})(typeof window !== "undefined" ? window : globalThis);

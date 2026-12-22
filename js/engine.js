@@ -1,0 +1,885 @@
+/*
+ * BUNKER — game engine. Pure logic, no DOM. Works in the browser and in Node.
+ * createGame(players, settings, rng) -> state
+ * apply(state, intent, now, rng)     -> { state, events }
+ * viewFor(state, playerId)           -> what that player is allowed to see
+ */
+(function (root, factory) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory(require("../content/deck.js"), require("../content/people.js"));
+  else root.BUNKER_ENGINE = factory(root.BUNKER_DECK, root.BUNKER_PEOPLE);
+})(typeof window !== "undefined" ? window : globalThis, function (DECK, PEOPLE) {
+  "use strict";
+
+  const CATS = ["profession", "biology", "health", "hobby", "phobia", "baggage", "fact", "trait"];
+  const POOL = { profession: "professions", health: "health", hobby: "hobbies", phobia: "phobias", baggage: "baggage", fact: "facts", trait: "traits" };
+  const NEED_CATS = ["profession", "hobby", "baggage", "fact"];
+  const USEFUL = ["med", "food", "build", "def", "sci", "morale"];
+
+  const DEFAULTS = {
+    turnTime: 60, discussTime: 120, voteTime: 60, defenseTime: 30,
+    resultTime: 8, revengeTime: 30, briefingTime: 75, actions: true,
+    timers: false // false: the host drives the game and phases never expire on their own
+  };
+
+  /* ---------- rng ---------- */
+  function makeRng(seed) {
+    let s = (seed >>> 0) || 1;
+    const f = function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    f.getState = () => s;
+    f.setState = (v) => { s = v >>> 0; };
+    return f;
+  }
+  const rint = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
+  const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+  function shuffle(rng, arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  /* ---------- deck lookups ---------- */
+  function cardDef(cat, id) {
+    if (cat === "baggage" && id === DECK.emptyBaggage.id) return DECK.emptyBaggage;
+    if (cat === "action") return DECK.actions.find((c) => c.id === id) || null;
+    if (cat === "feature") return DECK.bunkerFeatures.find((c) => c.id === id) || null;
+    if (cat === "catastrophe") return DECK.catastrophes.find((c) => c.id === id) || null;
+    const pool = DECK[POOL[cat]];
+    return pool ? pool.find((c) => c.id === id) || null : null;
+  }
+  const tagsOf = (cat, id) => { const d = cardDef(cat, id); return (d && d.t) || []; };
+
+  /* ---------- schedule ---------- */
+  // Spread `need` exclusions over `rounds` (array of round numbers), extras go to the later rounds.
+  function spread(need, rounds) {
+    const out = {};
+    const k = rounds.length;
+    if (!k) return out;
+    const base = Math.floor(need / k), extra = need % k;
+    rounds.forEach((r, i) => { out[r] = base + (i >= k - extra ? 1 : 0); });
+    return out;
+  }
+  function computeSchedule(players, capacity) {
+    const E = Math.max(0, players - capacity);
+    const R = Math.min(5, E + 1);
+    const rounds = [];
+    for (let r = 2; r <= R; r++) rounds.push(r);
+    const alloc = spread(E, rounds);
+    const sched = [];
+    for (let r = 1; r <= R; r++) sched.push(alloc[r] || 0);
+    return { R, sched }; // sched[0] is round 1
+  }
+
+  /* ---------- biology ---------- */
+  // Every profession has one 3D person, so sex and age always follow the profession card.
+  // The sex is still drawn first, 50/50: the men have more professions, and drawing the
+  // profession first would leave fewer tables with a couple who can have children.
+  const ageFor = (rng, job) => rint(rng, PEOPLE[job].age[0], PEOPLE[job].age[1]);
+  const ageGap = (age, job) => Math.max(PEOPLE[job].age[0] - age, age - PEOPLE[job].age[1], 0);
+  function reproCapable(p) {
+    const b = p.cards.biology;
+    if (tagsOf("health", p.cards.health.id).includes("norepro")) return false;
+    if (b.sex === "f") return b.age >= 18 && b.age <= 45;
+    return b.age >= 18 && b.age <= 60;
+  }
+
+  /* ---------- create ---------- */
+  function createGame(players, settings, rng) {
+    const st = Object.assign({}, DEFAULTS, settings || {});
+    const cat = pick(rng, DECK.catastrophes);
+    const years = rint(rng, cat.years[0], cat.years[1]);
+    const capacity = Math.floor(players.length / 2);
+    const { R, sched } = computeSchedule(players.length, capacity);
+    const features = shuffle(rng, DECK.bunkerFeatures).slice(0, 5).map((f) => ({ id: f.id, rev: false }));
+    const dealt = {};
+    Object.keys(POOL).forEach((c) => { dealt[c] = []; });
+
+    const draw = (c, sex) => {
+      const pool = DECK[POOL[c]].filter((x) => !dealt[c].includes(x.id) && (!x.sex || x.sex === sex) &&
+        (c !== "profession" || PEOPLE[x.id].sex === sex));
+      if (!pool.length) return null;
+      const card = pick(rng, pool);
+      dealt[c].push(card.id);
+      return card.id;
+    };
+
+    const actionIds = shuffle(rng, DECK.actions.map((a) => a.id));
+    const ps = players.map((pl, i) => {
+      const sex = rng() < 0.5 ? "m" : "f";
+      const cards = {};
+      CATS.forEach((c) => {
+        cards[c] = c === "biology" ? { sex, age: ageFor(rng, cards.profession.id), rev: false } : { id: draw(c, sex), rev: false };
+      });
+      const action = st.actions && i < actionIds.length ? { id: actionIds[i], used: false, rev: false } : null;
+      return { id: pl.id, name: pl.name, seat: i, cards, action, extra: [], out: false, outHow: null, outRound: null };
+    });
+
+    return {
+      v: 1, settings: st, catastrophe: cat.id, years, features,
+      baseCapacity: capacity, capacity, extraBeds: 0,
+      players: ps, round: 0, totalRounds: R, sched, done: 0,
+      phase: "briefing", deadline: null, paused: false, remaining: null,
+      ready: [], offline: [], turn: null, turnOrder: [], turnIdx: 0,
+      vote: null, defense: null, result: null, revenge: null,
+      effects: { immune: [], double: [], muted: [] },
+      peeks: [], reactions: [], dealt, log: [], ending: null, seq: 0, lastNote: null
+    };
+  }
+
+  /* ---------- helpers on state ---------- */
+  class GameError extends Error { constructor(key) { super(key); this.key = key; this.bunker = true; } }
+  const fail = (key) => { throw new GameError(key); };
+  const P = (s, id) => s.players.find((p) => p.id === id);
+  const inside = (s) => s.players.filter((p) => !p.out);
+  const insideIds = (s) => inside(s).map((p) => p.id);
+  const hiddenCats = (p) => CATS.filter((c) => p.cards[c] && !p.cards[c].rev);
+
+  function setDeadline(c, ms) {
+    const s = c.s;
+    if (!s.settings.timers) { s.deadline = null; s.remaining = null; return; }
+    if (s.paused) { s.remaining = ms; s.deadline = null; }
+    else { s.deadline = c.now + ms; s.remaining = null; }
+  }
+  function logPush(c, e) {
+    c.s.seq++;
+    c.s.log.push(Object.assign({ n: c.s.seq, round: c.s.round }, e));
+    if (c.s.log.length > 40) c.s.log.shift();
+    c.ev.push(e);
+  }
+
+  function revealCard(c, p, cat, why) {
+    if (!p.cards[cat] || p.cards[cat].rev) return false;
+    p.cards[cat].rev = true;
+    logPush(c, { t: "reveal", pid: p.id, cat, why: why || "turn" });
+    return true;
+  }
+  function revealFeature(c) {
+    const f = c.s.features.find((x) => !x.rev);
+    if (!f) return false;
+    f.rev = true;
+    logPush(c, { t: "feature", id: f.id });
+    return true;
+  }
+
+  /* ---------- schedule recompute ---------- */
+  function recompute(c) {
+    const s = c.s;
+    const need = inside(s).length - s.capacity;
+    if (need <= 0) { toEnding(c); return; }
+    const rounds = [];
+    for (let r = Math.max(2, s.round); r <= s.totalRounds; r++) rounds.push(r);
+    if (!rounds.length) rounds.push(Math.max(2, s.round));
+    const alloc = spread(need, rounds);
+    for (let r = 1; r <= Math.max(s.totalRounds, rounds[rounds.length - 1]); r++) {
+      if (r < s.round) continue;
+      const base = r === s.round ? s.done : 0;
+      s.sched[r - 1] = base + (alloc[r] || 0);
+    }
+  }
+  const remainingThisRound = (s) => (s.sched[s.round - 1] || 0) - s.done;
+
+  /* ---------- flow ---------- */
+  function startRound(c, r) {
+    const s = c.s;
+    s.round = r; s.done = 0;
+    s.effects = { immune: [], double: [], muted: [] };
+    s.vote = null; s.defense = null; s.result = null; s.revenge = null;
+    if (inside(s).length <= s.capacity) { toEnding(c); return; }
+    revealFeature(c);
+    const n = s.players.length;
+    const start = (r - 1) % n;
+    const order = [];
+    for (let i = 0; i < n; i++) { const p = s.players[(start + i) % n]; if (!p.out) order.push(p.id); }
+    s.turnOrder = order; s.turnIdx = 0;
+    c.ev.push({ t: "round", round: r });
+    startTurn(c);
+  }
+
+  function startTurn(c) {
+    const s = c.s;
+    while (s.turnIdx < s.turnOrder.length && P(s, s.turnOrder[s.turnIdx]).out) s.turnIdx++;
+    if (s.turnIdx >= s.turnOrder.length) { startDiscuss(c); return; }
+    const p = P(s, s.turnOrder[s.turnIdx]);
+    const want = s.round === 1 ? 2 : 1;
+    const required = Math.min(want, hiddenCats(p).length);
+    const needProf = s.round === 1 && !p.cards.profession.rev;
+    s.turn = { pid: p.id, count: 0, required, needProf };
+    s.phase = "reveal";
+    setDeadline(c, s.settings.turnTime * 1000);
+    c.ev.push({ t: "turn", pid: p.id });
+    // Without timers nothing would ever end an absent player's turn, so it ends at once.
+    if (!s.settings.timers && s.offline.includes(p.id)) nextTurn(c);
+  }
+
+  function fillTurn(c) {
+    const s = c.s;
+    const t = s.turn;
+    if (!t) return;
+    const p = P(s, t.pid);
+    while (t.count < t.required) {
+      let cat;
+      if (t.needProf && !p.cards.profession.rev) cat = "profession";
+      else { const h = hiddenCats(p); if (!h.length) break; cat = pick(c.rng, h); }
+      revealCard(c, p, cat, "timeout");
+      t.count++;
+      t.needProf = false;
+    }
+  }
+
+  function nextTurn(c) {
+    fillTurn(c);
+    c.s.turnIdx++;
+    startTurn(c);
+  }
+
+  function startDiscuss(c) {
+    const s = c.s;
+    s.turn = null;
+    s.phase = "discuss";
+    setDeadline(c, s.settings.discussTime * 1000);
+    c.ev.push({ t: "phase", phase: "discuss", votes: remainingThisRound(s) });
+  }
+
+  function endDiscuss(c) {
+    const s = c.s;
+    if (remainingThisRound(s) > 0) startVote(c, "main", insideIds(s));
+    else nextRoundOrEnd(c);
+  }
+
+  function nextRoundOrEnd(c) {
+    const s = c.s;
+    if (inside(s).length <= s.capacity || s.round >= s.totalRounds) { toEnding(c); return; }
+    startRound(c, s.round + 1);
+  }
+
+  function eligibleVoters(s) {
+    return inside(s).filter((p) => !s.effects.muted.includes(p.id) && !s.offline.includes(p.id)).map((p) => p.id);
+  }
+
+  function startVote(c, kind, candidates) {
+    const s = c.s;
+    s.phase = "vote";
+    s.vote = { kind, candidates: candidates.slice(), votes: {}, closing: false };
+    s.result = null; s.defense = null;
+    setDeadline(c, s.settings.voteTime * 1000);
+    c.ev.push({ t: "voteStart", kind });
+    checkAllVoted(c);
+  }
+
+  // After the last vote everybody gets this long to change their mind; a change starts it again, a few times.
+  const CHANGE_MS = 8000, CHANGES = 3;
+  function closeIn(c) {
+    const s = c.s;
+    if (s.paused) s.remaining = Math.min(s.vote.cap == null ? CHANGE_MS : s.vote.cap, CHANGE_MS);
+    else s.deadline = Math.min(s.vote.cap == null ? Infinity : s.vote.cap, c.now + CHANGE_MS);
+  }
+
+  function checkAllVoted(c) {
+    const s = c.s;
+    if (s.phase !== "vote" || !s.vote || s.vote.closing) return;
+    const el = eligibleVoters(s).filter((id) => s.vote.candidates.some((x) => x !== id));
+    if (el.length && el.every((id) => s.vote.votes[id])) {
+      s.vote.closing = true;
+      s.vote.cap = s.paused ? s.remaining : s.deadline; // with timers the vote never runs past its own end
+      closeIn(c);
+    }
+  }
+
+  function tally(s) {
+    const t = {};
+    s.vote.candidates.forEach((id) => { t[id] = 0; });
+    Object.keys(s.vote.votes).forEach((voter) => {
+      const target = s.vote.votes[voter];
+      const vp = P(s, voter);
+      if (!vp || vp.out || s.effects.muted.includes(voter)) return;
+      if (!(target in t)) return;
+      if (s.effects.immune.includes(target)) return;
+      t[target] += s.effects.double.includes(voter) ? 2 : 1;
+    });
+    return t;
+  }
+
+  function resolveVote(c) {
+    const s = c.s;
+    const t = tally(s);
+    const cands = s.vote.candidates.filter((id) => !P(s, id).out);
+    let max = 0;
+    cands.forEach((id) => { if (t[id] > max) max = t[id]; });
+    let top;
+    if (max === 0) {
+      top = cands.filter((id) => !s.effects.immune.includes(id));
+      if (!top.length) top = cands;
+      const target = pick(c.rng, top);
+      c.ev.push({ t: "noVotes" });
+      showResult(c, target, t, "random");
+      return;
+    }
+    top = cands.filter((id) => t[id] === max);
+    if (top.length === 1) { showResult(c, top[0], t, "vote"); return; }
+    if (s.vote.kind === "tie") {
+      const target = pick(c.rng, top);
+      logPush(c, { t: "tieAgain" });
+      showResult(c, target, t, "random");
+      return;
+    }
+    s.phase = "defense";
+    s.defense = { queue: top, idx: 0, tally: t };
+    s.vote = Object.assign({}, s.vote, { closed: true });
+    logPush(c, { t: "tie", ids: top });
+    settleDefense(c);
+  }
+
+  // Point the defence at the next speaker, or start the revote when everyone has spoken.
+  // Without timers an offline defender is passed over at once.
+  function settleDefense(c) {
+    const s = c.s;
+    const d = s.defense;
+    if (!s.settings.timers) while (d.idx < d.queue.length && s.offline.includes(d.queue[d.idx])) d.idx++;
+    if (d.idx >= d.queue.length) startVote(c, "tie", d.queue);
+    else setDeadline(c, s.settings.defenseTime * 1000);
+  }
+
+  function nextDefender(c) {
+    c.s.defense.idx++;
+    settleDefense(c);
+  }
+
+  function showResult(c, target, t, how) {
+    const s = c.s;
+    s.phase = "result";
+    s.result = { target, tally: t, how };
+    s.defense = null;
+    setDeadline(c, s.settings.resultTime * 1000);
+    c.ev.push({ t: "verdict", pid: target });
+  }
+
+  function exclude(c, p, how) {
+    const s = c.s;
+    p.out = true; p.outHow = how; p.outRound = s.round;
+    CATS.forEach((cat) => { if (p.cards[cat]) p.cards[cat].rev = true; });
+    p.extra.forEach((x) => { x.rev = true; });
+    if (p.action) p.action.rev = true;
+    logPush(c, { t: "excluded", pid: p.id, how });
+  }
+
+  function finalizeResult(c) {
+    const s = c.s;
+    const p = P(s, s.result.target);
+    s.vote = null;
+    if (!p.out) {
+      exclude(c, p, "vote");
+      s.done++;
+      if (p.action && p.action.id === "revenge" && !p.action.used && s.settings.actions && inside(s).length > 1) {
+        s.phase = "revenge";
+        s.revenge = { pid: p.id };
+        setDeadline(c, s.settings.revengeTime * 1000);
+        c.ev.push({ t: "revengeStart", pid: p.id });
+        return;
+      }
+    }
+    afterExclusion(c);
+  }
+
+  function doRevenge(c, targetId) {
+    const s = c.s;
+    const holder = P(s, s.revenge.pid);
+    const t = P(s, targetId);
+    holder.action.used = true; holder.action.rev = true;
+    logPush(c, { t: "cardPlayed", pid: holder.id, card: "revenge", target: t.id });
+    logPush(c, { t: "revenge", pid: holder.id, target: t.id });
+    exclude(c, t, "revenge");
+    s.revenge = null;
+    recompute(c);
+    if (s.phase === "end") return;
+    afterExclusion(c);
+  }
+
+  function afterExclusion(c) {
+    const s = c.s;
+    s.result = null; s.vote = null; s.revenge = null;
+    if (inside(s).length <= s.capacity) { toEnding(c); return; }
+    if (remainingThisRound(s) > 0) startVote(c, "main", insideIds(s));
+    else nextRoundOrEnd(c);
+  }
+
+  function toEnding(c) {
+    const s = c.s;
+    if (s.phase === "end") return;
+    s.phase = "end";
+    s.deadline = null; s.remaining = null; s.paused = false;
+    s.turn = null; s.vote = null; s.defense = null; s.result = null; s.revenge = null;
+    s.features.forEach((f) => { f.rev = true; });
+    s.players.forEach((p) => {
+      CATS.forEach((cat) => { if (p.cards[cat]) p.cards[cat].rev = true; });
+      p.extra.forEach((x) => { x.rev = true; });
+      if (p.action) p.action.rev = true;
+    });
+    s.ending = epilogue(s, c.rng);
+    c.ev.push({ t: "end" });
+  }
+
+  /* ---------- epilogue ---------- */
+  function playerEntries(p) {
+    const fake = p.cards.fact && cardDef("fact", p.cards.fact.id) && cardDef("fact", p.cards.fact.id).fx === "fakeDiploma";
+    const out = [];
+    CATS.forEach((cat) => {
+      if (cat === "biology") return;
+      if (cat === "profession" && fake) return;
+      const card = p.cards[cat];
+      if (!card) return;
+      tagsOf(cat, card.id).forEach((tag) => out.push({ tag, cat, id: card.id, pid: p.id }));
+    });
+    p.extra.forEach((x) => tagsOf("baggage", x.id).forEach((tag) => out.push({ tag, cat: "baggage", id: x.id, pid: p.id })));
+    return out;
+  }
+
+  function epilogue(s, rng) {
+    const ins = inside(s);
+    const entries = [];
+    ins.forEach((p) => playerEntries(p).forEach((e) => entries.push(e)));
+    s.features.forEach((f) => tagsOf("feature", f.id).forEach((tag) => entries.push({ tag, cat: "feature", id: f.id, pid: null })));
+
+    let score = 0;
+    const breakdown = [];
+    const cat = cardDef("catastrophe", s.catastrophe);
+    cat.needs.forEach((need) => {
+      const src = entries.filter((e) => e.tag === need && (e.cat === "feature" || NEED_CATS.includes(e.cat)));
+      const seen = {};
+      const uniq = src.filter((e) => { const k = e.cat + ":" + e.id + ":" + e.pid; if (seen[k]) return false; seen[k] = 1; return true; });
+      score += uniq.length ? 3 : -3;
+      breakdown.push({ kind: "need", need, ok: uniq.length > 0, src: uniq.map((e) => ({ cat: e.cat, id: e.id, pid: e.pid })) });
+    });
+
+    const morale = [], lowMorale = [], burden = [], trouble = [], flaws = [], hope = [];
+    entries.forEach((e) => {
+      const ref = { cat: e.cat, id: e.id, pid: e.pid };
+      if (e.tag === "morale") { score += 1; morale.push(ref); }
+      else if (e.tag === "-morale") { score -= 1; lowMorale.push(ref); }
+      else if (e.tag === "sick") { score -= 1; burden.push(ref); }
+      else if (e.tag === "danger") { score -= 2; trouble.push(ref); }
+      else if (e.tag === "contagious") { score -= 3; trouble.push(ref); }
+      else if (e.tag === "repro") { score += 1; hope.push(ref); }
+      else if (e.tag.charAt(0) === "-") { score -= 1; flaws.push(ref); }
+    });
+
+    let builder = null;
+    ins.forEach((p) => {
+      const d = cardDef("fact", p.cards.fact.id);
+      if (d && d.fx === "builtBunker") { score += 1; builder = p.id; }
+    });
+    const joke = builder && s.features.some((f) => f.id === "lockeddoor") ? builder : null;
+
+    const cap = ins.filter(reproCapable);
+    const pair = cap.some((p) => p.cards.biology.sex === "m") && cap.some((p) => p.cards.biology.sex === "f");
+    const noFuture = !pair;
+    if (noFuture) score -= 2;
+
+    breakdown.push({ kind: "morale", up: morale, down: lowMorale });
+    breakdown.push({ kind: "burden", src: burden });
+    breakdown.push({ kind: "trouble", src: trouble });
+    if (flaws.length) breakdown.push({ kind: "flaws", src: flaws });
+    breakdown.push({ kind: "future", ok: !noFuture, hope });
+
+    const tier = score >= 6 ? "thrived" : score >= 2 ? "survived" : score >= -2 ? "barely" : "doomed";
+    const tpl = Math.floor(rng() * DECK.epilogue[tier].length);
+
+    const countBy = (p, fn) => playerEntries(p).filter(fn).length;
+    const best = pickMax(rng, ins, (p) => countBy(p, (e) => USEFUL.includes(e.tag)));
+    const worst = pickMax(rng, ins, (p) => countBy(p, (e) => e.tag === "danger" || e.tag === "sick" || e.tag === "contagious"));
+
+    const outs = s.players.filter((p) => p.out);
+    let lines = shuffle(rng, DECK.epilogue.outside.map((_, i) => i));
+    const outside = outs.map((p, i) => {
+      if (i > 0 && i % lines.length === 0) lines = shuffle(rng, lines);
+      return { pid: p.id, idx: lines[i % lines.length] };
+    });
+
+    return { score, tier, tpl, best: best && best.id, worst: worst && worst.id, outside, noFuture, joke, breakdown, inside: ins.map((p) => p.id) };
+  }
+
+  function pickMax(rng, arr, fn) {
+    if (!arr.length) return null;
+    let max = -Infinity, top = [];
+    arr.forEach((x) => { const v = fn(x); if (v > max) { max = v; top = [x]; } else if (v === max) top.push(x); });
+    return pick(rng, top);
+  }
+
+  /* ---------- reactions ---------- */
+  const cardRef = (p, cat) => (cat === "biology" ? p.cards.biology.sex + p.cards.biology.age : p.cards[cat].id);
+  // A stamp belongs to one card. When a card changes hands or is replaced, its stamps go with it.
+  function pruneReactions(s) {
+    s.reactions = (s.reactions || []).filter((r) => {
+      const t = P(s, r.target);
+      return t && t.cards[r.cat] && t.cards[r.cat].rev && cardRef(t, r.cat) === r.ref;
+    });
+  }
+  function react(c, pid, it) {
+    const s = c.s;
+    if (s.phase === "briefing" || s.phase === "end") fail("notNow");
+    const me = P(s, pid);
+    if (!me || me.out) fail("notNow");
+    if (it.kind !== "useful" && it.kind !== "liability") fail("notNow");
+    const t = P(s, it.target);
+    if (!t || t.id === pid) fail("badTarget");
+    if (!CATS.includes(it.cat) || !t.cards[it.cat] || !t.cards[it.cat].rev) fail("badTarget");
+    const list = s.reactions || (s.reactions = []);
+    const ref = cardRef(t, it.cat);
+    const i = list.findIndex((r) => r.by === pid && r.target === t.id && r.cat === it.cat);
+    const same = i >= 0 && list[i].kind === it.kind;
+    if (i >= 0) list.splice(i, 1); // one reaction per card per player: a different kind replaces it
+    if (!same) list.push({ by: pid, target: t.id, cat: it.cat, kind: it.kind, ref });
+    c.ev.push({ t: "react", by: pid, target: t.id, cat: it.cat, kind: it.kind, on: !same });
+  }
+
+  /* ---------- host steps (used by the host intents and by view.hostNext) ---------- */
+  const lastTurn = (s) => !s.turnOrder.slice(s.turnIdx + 1).some((id) => !P(s, id).out);
+  // What the host can press next when timers are off. null: the game is waiting for a player, or timers are on.
+  function hostNextOf(s) {
+    if (s.settings.timers) return null;
+    switch (s.phase) {
+      case "briefing": return { kind: "nextRound", intent: "nextRound" };
+      case "reveal": return s.turn ? (lastTurn(s) ? { kind: "startDiscussion", intent: "startDiscussion" } : { kind: "nextPlayer", intent: "nextPlayer" }) : null;
+      case "discuss": return remainingThisRound(s) > 0 ? { kind: "startVote", intent: "startVote" } : { kind: "nextRound", intent: "nextRound" };
+      case "vote": return { kind: "closeVote", intent: "closeVote" };
+      case "defense": return { kind: "endDefense", intent: "endDefense" };
+      case "result": return { kind: "closeResult", intent: "closeResult" };
+      case "revenge": return s.revenge && s.offline.includes(s.revenge.pid) ? { kind: "skipRevenge", intent: "skip" } : null;
+      default: return null;
+    }
+  }
+  const HOST_STEPS = ["nextPlayer", "startDiscussion", "startVote", "closeVote", "nextRound", "endDefense", "closeResult"];
+  function hostStep(c, type) {
+    const s = c.s;
+    switch (type) {
+      case "nextPlayer": if (s.phase !== "reveal" || !s.turn) fail("notNow"); nextTurn(c); return;
+      case "startDiscussion": if (s.phase !== "reveal" || !s.turn || !lastTurn(s)) fail("notNow"); nextTurn(c); return;
+      case "startVote": if (s.phase !== "discuss" || remainingThisRound(s) <= 0) fail("notNow"); endDiscuss(c); return;
+      case "closeVote": if (s.phase !== "vote" || !s.vote) fail("notNow"); resolveVote(c); return;
+      case "nextRound":
+        if (s.phase === "briefing") { startRound(c, 1); return; }
+        if (s.phase !== "discuss" || remainingThisRound(s) > 0) fail("notNow");
+        nextRoundOrEnd(c); return;
+      case "endDefense": if (s.phase !== "defense" || !s.defense) fail("notNow"); nextDefender(c); return;
+      case "closeResult": if (s.phase !== "result" || !s.result) fail("notNow"); finalizeResult(c); return;
+      default: fail("notNow");
+    }
+  }
+
+  /* ---------- action cards ---------- */
+  function playCard(c, pid, intent) {
+    const s = c.s;
+    const p = P(s, pid);
+    if (!p || p.out || !s.settings.actions) fail("notNow");
+    const a = p.action;
+    if (!a || a.used) fail("notNow");
+    const def = cardDef("action", a.id);
+    const when = def.when;
+    if (when === "passive") fail("notNow");
+    if (when === "anytime" && !(s.phase === "reveal" || s.phase === "discuss")) fail("notNow");
+    if (when === "beforeVote" && !(s.phase === "discuss" && remainingThisRound(s) > 0)) fail("notNow");
+    if (when === "afterVote" && s.phase !== "result") fail("notNow");
+    if (s.paused) fail("notNow");
+
+    let t = null;
+    if (def.target === "player") {
+      t = P(s, intent.target);
+      if (!t || t.out) fail("badTarget");
+      if (t.id === pid && def.fx.type !== "cure") fail("badTarget");
+    }
+    const fx = def.fx;
+    const extra = {};
+
+    switch (fx.type) {
+      case "swap": {
+        // a profession takes its person along, so sex and age change hands with it
+        (fx.cat === "profession" ? ["profession", "biology"] : [fx.cat]).forEach((cat) => {
+          const tmp = p.cards[cat];
+          p.cards[cat] = t.cards[cat];
+          t.cards[cat] = tmp;
+        });
+        break;
+      }
+      case "rotate": {
+        const ins = s.players.filter((x) => !x.out);
+        if (ins.length < 2) fail("notNow");
+        const old = ins.map((x) => x.cards[fx.cat]);
+        ins.forEach((x, i) => { x.cards[fx.cat] = old[(i - 1 + ins.length) % ins.length]; });
+        break;
+      }
+      case "reroll": {
+        const who = def.target === "self" ? p : t;
+        const bio = who.cards.biology, sex = bio.sex;
+        let pool = DECK[POOL[fx.cat]].filter((x) => !s.dealt[fx.cat].includes(x.id) && (!x.sex || x.sex === sex));
+        if (fx.cat === "profession") {
+          // the new job must suit the same character: same sex, and an age that face can have
+          pool = pool.filter((x) => PEOPLE[x.id].sex === sex);
+          const near = Math.min(...pool.map((x) => ageGap(bio.age, x.id)));
+          pool = pool.filter((x) => ageGap(bio.age, x.id) === near);
+        }
+        if (!pool.length) fail("notNow");
+        const card = pick(c.rng, pool);
+        if (fx.cat === "profession") { // only moves the age when no free job fits it
+          const [from, to] = PEOPLE[card.id].age;
+          bio.age = Math.min(to, Math.max(from, bio.age));
+        }
+        s.dealt[fx.cat].push(card.id);
+        who.cards[fx.cat] = { id: card.id, rev: who.cards[fx.cat].rev };
+        break;
+      }
+      case "expose": {
+        if (!CATS.includes(intent.cat) || !t.cards[intent.cat] || t.cards[intent.cat].rev) fail("badTarget");
+        extra.cat = intent.cat;
+        break;
+      }
+      case "peek": {
+        if (!CATS.includes(intent.cat) || !t.cards[intent.cat] || t.cards[intent.cat].rev) fail("badTarget");
+        extra.cat = intent.cat;
+        break;
+      }
+      case "cure": {
+        t.cards.health = { id: "perfect", rev: true };
+        break;
+      }
+      case "revealBunker": {
+        if (!s.features.some((f) => !f.rev)) fail("notNow");
+        break;
+      }
+      case "immunity": s.effects.immune.push(pid); break;
+      case "doubleVote": s.effects.double.push(pid); break;
+      case "mute": s.effects.muted.push(t.id); break;
+      case "revote": break;
+      case "capacity": break;
+      case "steal": {
+        const bag = t.cards.baggage;
+        if (!bag || bag.id === DECK.emptyBaggage.id) fail("badTarget");
+        p.extra.push({ id: bag.id, rev: bag.rev });
+        t.cards.baggage = { id: DECK.emptyBaggage.id, rev: true };
+        break;
+      }
+      default: fail("notNow");
+    }
+
+    a.used = true; a.rev = true;
+    logPush(c, { t: "cardPlayed", pid, card: a.id, target: t ? t.id : null, cat: fx.type === "expose" ? extra.cat : null });
+
+    // effects that move the game on, applied after the announcement
+    if (fx.type === "expose") revealCard(c, t, extra.cat, "expose");
+    if (fx.type === "peek") {
+      const card = clone(t.cards[extra.cat]);
+      delete card.rev;
+      s.peeks.push({ by: pid, target: t.id, cat: extra.cat, card });
+      c.ev.push({ t: "peek", to: pid, target: t.id, cat: extra.cat, card });
+    }
+    if (fx.type === "revealBunker") revealFeature(c);
+    if (fx.type === "capacity") {
+      s.capacity += fx.n; s.extraBeds += fx.n;
+      recompute(c);
+    }
+    pruneReactions(s);
+    if (fx.type === "mute") checkAllVoted(c);
+    if (fx.type === "revote") startVote(c, "main", insideIds(s));
+  }
+
+  /* ---------- timeouts ---------- */
+  function onTimeout(c) {
+    const s = c.s;
+    switch (s.phase) {
+      case "briefing": startRound(c, 1); break;
+      case "reveal": nextTurn(c); break;
+      case "discuss": endDiscuss(c); break;
+      case "vote": resolveVote(c); break;
+      case "defense": nextDefender(c); break;
+      case "result": finalizeResult(c); break;
+      case "revenge": {
+        const opts = insideIds(s).filter((id) => id !== s.revenge.pid);
+        if (opts.length) doRevenge(c, pick(c.rng, opts));
+        else { s.revenge = null; afterExclusion(c); }
+        break;
+      }
+      default: break;
+    }
+  }
+
+  /* ---------- apply ---------- */
+  function handle(c, it) {
+    const s = c.s;
+    const pid = it.pid;
+    switch (it.type) {
+      case "tick": {
+        if (s.paused || s.phase === "end") return;
+        if (s.deadline != null && c.now >= s.deadline) onTimeout(c);
+        return;
+      }
+      case "briefingDone": {
+        if (s.phase !== "briefing") return;
+        if (!s.ready.includes(pid)) s.ready.push(pid);
+        const need = s.players.filter((p) => !s.offline.includes(p.id)).map((p) => p.id);
+        if (need.every((id) => s.ready.includes(id))) startRound(c, 1);
+        return;
+      }
+      case "reveal": {
+        if (s.phase !== "reveal" || !s.turn || s.turn.pid !== pid) fail("notNow");
+        const p = P(s, pid);
+        if (!CATS.includes(it.cat) || !p.cards[it.cat] || p.cards[it.cat].rev) fail("notNow");
+        if (s.turn.count >= s.turn.required) fail("notNow");
+        if (s.turn.needProf && it.cat !== "profession") fail("mustProfession");
+        revealCard(c, p, it.cat, "turn");
+        s.turn.count++;
+        if (it.cat === "profession") s.turn.needProf = false;
+        return;
+      }
+      case "done": {
+        if (s.phase === "reveal" && s.turn && s.turn.pid === pid) { nextTurn(c); return; }
+        if (s.phase === "defense" && s.defense && s.defense.queue[s.defense.idx] === pid) { nextDefender(c); return; }
+        fail("notNow");
+        return;
+      }
+      case "vote": {
+        if (s.phase !== "vote" || !s.vote) fail("notNow");
+        const vp = P(s, pid);
+        if (!vp || vp.out || s.effects.muted.includes(pid)) fail("notNow");
+        if (!s.vote.candidates.includes(it.target) || it.target === pid) fail("badTarget");
+        const before = s.vote.votes[pid];
+        s.vote.votes[pid] = it.target;
+        if (s.vote.closing && before !== it.target && (s.vote.restarts || 0) < CHANGES) { s.vote.restarts = (s.vote.restarts || 0) + 1; closeIn(c); }
+        checkAllVoted(c);
+        return;
+      }
+      case "play": playCard(c, pid, it); return;
+      case "react": react(c, pid, it); return;
+      case "nextPlayer": case "startDiscussion": case "startVote": case "closeVote":
+      case "nextRound": case "endDefense": case "closeResult":
+        hostStep(c, it.type); return; // host-only: the host wrapper checks who sent it
+      case "revengePick": {
+        if (s.phase !== "revenge" || !s.revenge || s.revenge.pid !== pid) fail("notNow");
+        const t = P(s, it.target);
+        if (!t || t.out) fail("badTarget");
+        doRevenge(c, t.id);
+        return;
+      }
+      case "skip": {
+        if (s.phase === "end") return;
+        if (s.paused) { s.paused = false; s.remaining = null; }
+        onTimeout(c);
+        return;
+      }
+      case "addTime": {
+        if (!s.settings.timers) return;
+        if (s.paused) { if (s.remaining != null) s.remaining += 30000; }
+        else if (s.deadline != null) s.deadline += 30000;
+        if (s.vote) s.vote.closing = false;
+        return;
+      }
+      case "pause": {
+        if (!s.settings.timers || s.paused || s.deadline == null) return;
+        s.paused = true; s.remaining = Math.max(0, s.deadline - c.now); s.deadline = null;
+        c.ev.push({ t: "paused" });
+        return;
+      }
+      case "resume": {
+        if (!s.paused) return;
+        s.paused = false; s.deadline = c.now + (s.remaining || 0); s.remaining = null;
+        c.ev.push({ t: "resumed" });
+        return;
+      }
+      case "setOnline": {
+        const on = !!it.online;
+        const has = s.offline.includes(pid);
+        if (on && has) s.offline = s.offline.filter((x) => x !== pid);
+        if (!on && !has) s.offline.push(pid);
+        if (s.phase === "briefing" && !on) {
+          const need = s.players.filter((p) => !s.offline.includes(p.id)).map((p) => p.id);
+          if (need.length && need.every((id) => s.ready.includes(id))) startRound(c, 1);
+        }
+        checkAllVoted(c);
+        if (!on && !s.settings.timers) {
+          if (s.phase === "reveal" && s.turn && s.turn.pid === pid) nextTurn(c);
+          else if (s.phase === "defense" && s.defense && s.defense.queue[s.defense.idx] === pid) nextDefender(c);
+        }
+        return;
+      }
+      case "kick": {
+        const p = P(s, pid);
+        if (!p || p.out) return;
+        exclude(c, p, "kicked");
+        if (s.phase === "end") return;
+        recompute(c);
+        if (s.phase === "end") return;
+        if (s.phase === "reveal" && s.turn && s.turn.pid === p.id) { s.turnIdx++; startTurn(c); }
+        else if (s.phase === "vote") {
+          s.vote.candidates = s.vote.candidates.filter((x) => x !== p.id);
+          delete s.vote.votes[p.id];
+          Object.keys(s.vote.votes).forEach((k) => { if (s.vote.votes[k] === p.id) delete s.vote.votes[k]; });
+          if (s.vote.candidates.length < 2) afterExclusion(c); else checkAllVoted(c);
+        } else if (s.phase === "defense") {
+          const q = s.defense.queue.filter((x) => x !== p.id);
+          if (q.length < 2) afterExclusion(c);
+          else { s.defense.queue = q; s.defense.idx = Math.min(s.defense.idx, q.length - 1); }
+        } else if (s.phase === "result" && s.result.target === p.id) afterExclusion(c);
+        else if (s.phase === "revenge" && s.revenge.pid === p.id) afterExclusion(c);
+        return;
+      }
+      default: fail("notNow");
+    }
+  }
+
+  function apply(state, intent, now, rng) {
+    const c = { s: clone(state), ev: [], now: now, rng: rng };
+    try {
+      handle(c, intent || {});
+    } catch (e) {
+      if (e && e.bunker) return { state, events: [{ t: "error", to: intent.pid, key: e.key }] };
+      throw e;
+    }
+    return { state: c.s, events: c.ev };
+  }
+
+  /* ---------- views ---------- */
+  function viewFor(state, viewerId) {
+    const v = clone(state);
+    const me = v.players.find((p) => p.id === viewerId);
+    const all = v.phase === "end" || !!(me && me.out);
+    delete v.dealt;
+    v.peeks = v.peeks.filter((x) => x.by === viewerId);
+    v.players.forEach((p) => {
+      if (p.id === viewerId || all) return;
+      CATS.forEach((cat) => { if (p.cards[cat] && !p.cards[cat].rev) p.cards[cat] = null; });
+      p.extra = p.extra.map((x) => (x.rev ? x : null));
+      if (p.action && !p.action.used && !p.action.rev) p.action = { hidden: true };
+    });
+    v.features = v.features.map((f) => (f.rev ? f : null));
+    if (v.vote) {
+      const mine = v.vote.votes[viewerId] || null;
+      v.vote.voted = Object.keys(v.vote.votes);
+      v.vote.mine = mine;
+      // Live numbers for everybody: cast votes as they are. A double vote, immunity or a mute never show before the result.
+      if (state.phase === "vote") {
+        v.vote.counts = {};
+        v.vote.candidates.forEach((id) => { v.vote.counts[id] = 0; });
+        Object.values(v.vote.votes).forEach((id) => { if (id in v.vote.counts) v.vote.counts[id]++; });
+      }
+      delete v.vote.votes;
+    }
+    const tally = {};
+    (v.reactions || []).forEach((r) => {
+      const k = r.target + ":" + r.cat;
+      const e = tally[k] || (tally[k] = { useful: [], liability: [] });
+      e[r.kind].push(r.by);
+    });
+    v.reactionTally = tally; // "<target>:<cat>" -> who stamped it, per kind
+    v.hostNext = hostNextOf(state);
+    v.you = viewerId;
+    return v;
+  }
+
+  return {
+    CATS, DEFAULTS, makeRng, createGame, apply, viewFor, cardDef, tagsOf,
+    computeSchedule, reproCapable, hiddenCats, hostNextOf, HOST_STEPS, DECK
+  };
+});

@@ -1,0 +1,27 @@
+{
+"id": "stranger",
+"en": "Stranger",
+"uz": "Notanish",
+"stranger": true,
+"scale": 0.97,
+"fat": 1.05,
+"pace": 1.0,
+"punch": 1.0,
+"mouth": 1.2,
+"face": {},
+"lines": [
+[
+"You first.",
+"talk"
+],
+[
+"Nobody knows who I am. I like it that way.",
+"smug"
+],
+[
+"Count the chairs. Then count the beds.",
+"stern"
+]
+],
+"v": 1797911171
+}

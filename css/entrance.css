@@ -1,0 +1,116 @@
+/*
+ * BUNKER — the entrance: the hall in front of the vault door behind the landing, the waiting room and the last news.
+ * Buttons, names and menus are the plates of style.css and table.css. Here is only where they stand. Loaded after look.css.
+ */
+.entrance { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--room); visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 600ms ease, visibility 0s 600ms; -webkit-user-select: none; user-select: none; }
+.is-door .entrance { pointer-events: auto; }
+.is-door .entrance, .is-entering .entrance { visibility: visible; opacity: 1; transition: none; }
+/* the whole painted hall, moved and scaled by main.js: --k pixels per unit, --x and --y the eye */
+.poster { position: absolute; left: calc(var(--x, 50vw) - 1.45 * var(--k, 560px)); top: calc(var(--y, 45vh) - 1.05 * var(--k, 560px)); width: calc(2.9 * var(--k, 560px)); height: calc(2.25 * var(--k, 560px)); background: url("../assets/entrance/poster.webp") 0 0 / 100% 100%; }
+.is-report.no-hall .poster { background-image: url("../assets/entrance/poster-open.webp"); filter: brightness(.62) blur(3px); }
+.entrance > .hall { position: absolute; inset: 0; display: block; }
+.entrance > .hall canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 500ms ease; }
+.entrance > .hall.is-on canvas { opacity: 1; }
+.entrance::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 70%, rgba(3, 4, 6, .66) 100%); }
+.is-entering .entrance::before { content: attr(data-wait); position: absolute; z-index: 1; left: 20px; right: 20px; top: 44%; text-align: center; font: 700 26px/1.25 var(--ft); color: #fff; text-shadow: var(--halo); }
+.is-report .entrance::after { background: radial-gradient(ellipse at 50% 45%, rgba(5, 6, 8, .3), rgba(5, 6, 8, .7) 100%); transition: background 600ms; }
+.is-opening .entrance::after { background: none; }
+/* the letters on the door while there is no 3D */
+.poster-sign { position: absolute; left: calc(50% - .1979 * var(--k)); width: calc(.3958 * var(--k)); opacity: .92; }
+.hall.is-on ~ .poster-sign, .is-report .poster-sign { display: none; }
+
+body.is-door { overflow: hidden; }
+body.is-door #app { justify-content: space-between; transition: opacity 400ms ease; }
+body.is-entering #app { opacity: 0; transition: none; }
+body.is-glass .door-top { justify-content: space-between; }
+.door-top .lang { pointer-events: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- what you can press ---------- */
+.door-low { position: relative; z-index: 2; width: min(430px, 100%); margin: 0 auto; padding: 0 14px max(16px, env(safe-area-inset-bottom)); }
+.door-line { margin: 0 0 13px; font: 700 17.5px/1.25 var(--f); color: #fff; text-align: center; text-wrap: balance; text-shadow: var(--halo); }
+.door-line.is-error { justify-self: center; width: fit-content; margin-inline: auto; padding: 13px 20px 9px; text-shadow: none; background: #a00a12; box-shadow: inset 0 0 0 1.5px #fff, 0 8px 20px rgba(0, 0, 0, .5); }
+.door-form { display: grid; gap: 10px; }
+.door-form > .pl, .door-join > .pl { padding-inline: 14px; }
+.is-glass .door-form .door-main { min-height: 60px; font-size: 22px; }
+.door-join { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; }
+.door-tools { display: flex; gap: 10px; }
+.door-tools .pl:not(.pl-i) { flex: 1 1 auto; padding-inline: 12px; }
+
+/* a field to write in: the same plate, darker, a quiet edge */
+.pl.pl-in { --bg: #07080b; --rim: #8b96a5; --fine: #232830; padding: 0; cursor: text; }
+.pl.pl-in:hover { --bg: #07080b; --rim: #b9c3d0; --fine: #232830; } .pl.pl-in:active { translate: none; }
+.pl-in input { width: 100%; height: 56px; padding: 5px 18px 0; border: 0; border-radius: 0; background: none; font: 700 19px/1 var(--f); color: #fff; text-align: center; caret-color: #ff3b44; }
+.pl-in input::placeholder { color: #b4becc; opacity: 1; font-weight: 600; }
+.pl-in input:focus { outline: none; }
+.pl-in:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+#code { text-transform: uppercase; letter-spacing: .22em; text-indent: .22em; }
+#code:placeholder-shown { letter-spacing: normal; text-indent: 0; text-transform: none; }
+
+/* ---------- names ---------- */
+.guests { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.guests [data-guest] { visibility: hidden; border: 0; }
+.has-hall .guests [data-guest] { position: absolute; left: 0; top: 0; }
+button.tag3 { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.tag3::after { content: ""; position: absolute; inset: -8px -2px; }
+@media (max-width: 1023px) {
+  .door-tools .pl { font-size: 15.5px; gap: 7px; } .door-tools .pl:not(.pl-i) { padding-inline: 9px; }
+  .guests .tag3 { font-size: 15.5px; padding: 8px 11px 5px; max-width: 116px; }
+  .guests .tag3-note { font-size: 13px; }
+  .guests:not(.is-few) .tag3-note { display: none; }
+  .guests.is-few .tag3 { max-width: 168px; }
+  .guests.is-many .tag3 { font-size: 14px; max-width: 90px; padding: 7px 8px 4px; }
+  .guests .tag3.is-marked { font-size: 18px; max-width: 150px; padding: 10px 15px 7px; z-index: 2; }
+}
+/* without 3D the names stand in front of the door */
+.no-hall .guests { inset: 22% 8px 36%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 8px; }
+.no-hall .guests [data-guest] { position: relative; visibility: visible; min-height: 36px; background: rgba(5, 7, 10, .5); }
+
+/* ---------- menu and settings ---------- */
+.door-rules { counter-reset: r; padding: 2px 2px 10px; display: grid; gap: 10px; }
+.door-rules li { counter-increment: r; display: grid; grid-template-columns: 24px 1fr; font: 600 16.5px/1.32 var(--f); color: #e6ebf2; }
+.door-rules li::before { content: counter(r); font: 700 19px/1.05 var(--ft); color: #ff6168; }
+.door-voice { padding: 2px 2px 14px; font: 600 15.5px/1.32 var(--f); color: var(--soft); }
+.menu.door-set { position: absolute; left: 14px; right: 14px; top: auto; bottom: 100%; width: auto; margin: 0 0 8px; }
+.set-row { justify-content: space-between; margin: 0; }
+.set-row b { min-width: 2.2em; font: 700 17px/1 var(--f); color: var(--soft); text-align: right; }
+.set-row span { flex: 1; }
+.knob { position: relative; flex: none; width: 52px; height: 28px; margin-top: -4px; background: #07080b; box-shadow: inset 0 0 0 1.5px var(--dim); transition: background 140ms; }
+.knob::after { content: ""; position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; background: var(--dim); transition: translate 140ms; }
+[aria-checked="true"] > .knob { background: var(--red); box-shadow: inset 0 0 0 1.5px #fff; }
+[aria-checked="true"] > .knob::after { translate: 24px 0; background: #fff; }
+.set-pick { padding: 13px 2px 13px; border-top: 1px solid rgba(205, 213, 223, .2); font: 600 18px/1 var(--f); }
+.set-pick > div { display: flex; gap: 6px; margin-top: 10px; }
+.is-glass .set-pick .pl { flex: 1; min-width: 0; padding: 4px 0 0; }
+
+/* ---------- the last news, held up in the doorway ---------- */
+.door-report { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 66px 16px max(18px, env(safe-area-inset-bottom)); }
+.door-report .tele { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; pointer-events: auto; }
+.is-opening .door-report .tele { visibility: hidden; }
+.is-opening .door-report { justify-content: flex-end; }
+.report-btns { width: min(400px, 100%); justify-items: center; }
+.briefing-foot { width: 100%; display: grid; gap: 10px; }
+.briefing-foot .door-line { margin: 0; }
+.briefing-foot .pl { width: 100%; }
+
+@media (max-width: 1023px) and (max-height: 720px) {
+  .door-low { padding-bottom: 12px; }
+  .door-form { gap: 8px; }
+  .is-glass .door-form .door-main { min-height: 52px; font-size: 20px; } .pl-in input { height: 50px; font-size: 18px; }
+  .door-line { font-size: 16px; margin-bottom: 9px; }
+  .door-report { gap: 12px; padding-top: 58px; }
+}
+@media (min-width: 1024px), (min-width: 700px) and (max-height: 560px) {
+  .landing.door-low { width: min(900px, 100%); }
+  .landing .door-form { grid-template-columns: 1.2fr 1fr 1.5fr; align-items: center; }
+  .landing .door-wide { grid-column: 1 / -1; justify-self: center; }
+  .lobby.door-low { width: min(860px, 100%); }
+  .lobby .door-form { display: flex; justify-content: center; }
+  .lobby .door-main { flex: 0 1 300px; }
+  .door-low { padding-bottom: 26px; } .door-line { font-size: 19px; }
+  .menu.door-set { left: auto; right: 14px; width: 390px; }
+  .guests .tag3 { font-size: 17.5px; max-width: 210px; }
+}
+@media (min-width: 1024px) { .pl-in input { height: 60px; font-size: 20px; } .is-glass .door-form .door-main { font-size: 23px; } }
+@media (min-width: 700px) and (max-height: 560px) { .door-low { padding-bottom: 10px; } .door-line { font-size: 16px; margin-bottom: 7px; } }
+@media (prefers-reduced-motion: reduce) { .entrance, .hall canvas, body.is-door #app, .knob, .knob::after { transition: none; } }

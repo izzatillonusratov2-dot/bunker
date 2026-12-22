@@ -1,0 +1,21 @@
+/* Seated character: base image, face patches stacked exactly on top. Image frame is 3:4. */
+.actor { position: relative; width: 100%; aspect-ratio: 3 / 4; }
+.actor__body { position: absolute; inset: 0; transform-origin: 50% 82%;
+  animation: actor-breathe 4.4s ease-in-out infinite, actor-sway 13s ease-in-out infinite;
+  animation-delay: var(--d, 0s), calc(var(--d, 0s) * 2); }
+.actor img { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.actor__patch { opacity: 0; }
+.actor__patch.is-on { opacity: 1; }
+
+@keyframes actor-breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.006 1.014; } }
+@keyframes actor-sway {
+  0%, 30%, 100% { rotate: 0deg; translate: 0 0; }
+  42%, 56% { rotate: -1.4deg; translate: -1% 0; }
+  68%, 80% { rotate: 1.1deg; translate: 1% 0; }
+}
+/* on their turn: lean in a little and nod while talking */
+.actor.is-talking .actor__body { animation: actor-breathe 4.4s ease-in-out infinite, actor-nod .5s ease-in-out infinite alternate; }
+@keyframes actor-nod { from { rotate: -.8deg; translate: 0 0; } to { rotate: .8deg; translate: 0 .6%; } }
+
+@media (prefers-reduced-motion: reduce) { .actor__body, .actor.is-talking .actor__body { animation: none; } }

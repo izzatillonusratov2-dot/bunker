@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunker: character styles A to D</title>
+<link rel="stylesheet" href="toon.css">
+<style>
+  body { margin: 0; background: #151714; color: #e9e1cd; font: 16px/1.4 "Courier New", monospace; padding: 20px; }
+  h1 { font: 600 26px/1.2 system-ui, sans-serif; margin: 0 0 4px; }
+  p { margin: 0 0 18px; color: #a9a291; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .box { border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px #2c332d;
+         background: radial-gradient(ellipse at 50% 10%, #4a3a26 0%, #1f201a 58%, #131512 100%); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; padding: 12px 8px 0; position: relative; }
+  .pair::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 21%;
+                 background: linear-gradient(#3a2416, #24160d); border-top: 3px solid #5a3a22; }
+  .meta { padding: 10px 14px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .meta b { font: 600 20px system-ui, sans-serif; }
+  button { font: inherit; min-height: 40px; padding: 0 14px; background: #262a24; color: #e9e1cd; border: 1px solid #5a634f; border-radius: 4px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #e8dfc8; color: #1e2a20; }
+</style>
+</head>
+<body>
+<h1>Character styles A to D</h1>
+<p>Same two players in each style: masked at the start, and the cook once revealed. Press "Talk" to see a player on their turn.</p>
+<div class="grid" id="grid"></div>
+<script src="toon.js"></script>
+<script>
+  for (const k of ["A", "B", "C", "D"]) {
+    const box = document.createElement("div"); box.className = "box";
+    box.innerHTML = `<div class="pair">${BunkerToon.svg(k, "hazmat")}${BunkerToon.svg(k, "cook")}</div>` +
+      `<div class="meta"><b>${k}. ${BunkerToon.styles[k]}</b><button aria-pressed="false">Talk</button></div>`;
+    const b = box.querySelector("button");
+    b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
+      box.querySelectorAll(".toon").forEach((t) => t.classList.toggle("is-talking", on)); };
+    document.getElementById("grid").append(box);
+  }
+</script>
+</body>
+</html>

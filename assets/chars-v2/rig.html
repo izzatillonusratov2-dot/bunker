@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunker: drawn characters, rig test</title>
+<link rel="stylesheet" href="rig.css">
+<style>
+  body { margin: 0; background: #151714; color: #e9e1cd; font: 16px/1.4 system-ui, sans-serif; padding: 16px; }
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 1000px; }
+  .box { background: radial-gradient(ellipse at 50% 8%, #5a4529 0%, #23231c 55%, #131512 100%); border-radius: 6px; overflow: hidden; height: 460px; position: relative; }
+  .box .rig-actor { position: absolute; left: 10%; width: 80%; top: 40px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  button { font: inherit; min-height: 40px; padding: 0 14px; background: #262a24; color: #e9e1cd; border: 1px solid #5a634f; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="bar"><button data-a="talk">Talk</button><button data-a="vote">Vote</button><button data-a="shock">Shock</button><button data-a="leave">Stand, turn, walk</button></div>
+<div class="row" id="row"></div>
+<script src="rig.js"></script>
+<script>
+  const actors = ["hazmat", "cook", "guard"].map((w) => {
+    const box = document.createElement("div"); box.className = "box";
+    const a = BunkerRig.create(w); box.append(a.el); document.getElementById("row").append(box); return a;
+  });
+  addEventListener("pointermove", (e) => actors.forEach((a) => {
+    const r = a.el.getBoundingClientRect(); a.look((e.clientX - (r.left + r.width / 2)) / 260);
+  }));
+  const on = {};
+  document.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.a;
+    if (k === "talk" || k === "vote") { on[k] = !on[k]; actors.forEach((a) => a[k](on[k])); }
+    if (k === "shock") actors.forEach((a) => a.shock());
+    if (k === "leave") actors.forEach((a) => { a.stand(true); setTimeout(() => a.turnAway(true), 800); setTimeout(() => a.walk(true), 1200);
+      setTimeout(() => { a.walk(false); a.turnAway(false); }, 4200); setTimeout(() => a.stand(false), 4700); });
+  });
+</script>
+</body>
+</html>
