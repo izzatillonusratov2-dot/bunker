@@ -210,6 +210,8 @@
     else if (w && w.kind === "read") text = t("eventRead");
     return text ? `<p class="host-note" data-k="host-note">${esc(text)}</p>` : "";
   }
+  // the host's button. None for "open a card for" or "choose for" the host's own name: they just do it
+  const hostStep = (v) => (v.hostNext && v.hostNext.pid === v.you && ["openCard", "eventPick"].includes(v.hostNext.kind) ? null : v.hostNext);
   const canSkip = (v) => !(v.hostWait && ["card", "event"].includes(v.hostWait.kind)); // timers on: no skipping over a card that is still to be chosen
   const turnLeft = (v) => (v.turn.required > 1 ? t("turnLeft", { i: v.turn.count + 1, n: v.turn.required }) : "");
 
@@ -270,7 +272,7 @@
     if (v.paused) text = t("paused");
     let host = "";
     if (isHost && timed) host = `<div class="host-ctl" data-k="host" role="group" aria-label="${esc(t("hostBadge"))}">${canSkip(v) ? btn("hostSkip", t("skip"), "pl-s") : ""}${btn("hostAdd", t("addTime"), "pl-s")}${btn(v.paused ? "hostResume" : "hostPause", t(v.paused ? "resume" : "pause"), "pl-s")}</div>`;
-    else if (isHost && v.hostNext && !(hold && (ch || v.phase === "reveal"))) {
+    else if (isHost && hostStep(v) && !(hold && (ch || v.phase === "reveal"))) {
       const kind = v.hostNext.kind, quietly = kind === "openCard" || (ch && ch.kind === "vote" && !v.vote.mine);
       host = `<div class="host-ctl" data-k="host" role="group" aria-label="${esc(t("hostBadge"))}">${btn("hostNext", hostLabel(v), quietly ? "" : "pl-go", { intent: v.hostNext.intent })}</div>`;
     }
@@ -326,5 +328,5 @@
     return C.card(a ? { cat: "action", label: t("cat_action"), text: a.name } : { cat: x.cat, label: x.label, text: x.value });
   }
 
-  root.BUNKER_HUD = { eventWants, eventPlate, voteLines, hostLabel, hostNote, canSkip, turnLeft, ICON, bigCard, render, choice, fit, canReveal, ghost };
+  root.BUNKER_HUD = { eventWants, eventPlate, voteLines, hostLabel, hostNote, hostStep, canSkip, turnLeft, ICON, bigCard, render, choice, fit, canReveal, ghost };
 })(window);

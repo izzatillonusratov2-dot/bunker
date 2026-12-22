@@ -107,6 +107,7 @@ body:has(.fin) .stage-hint { display: none; }
 /* the verdict: the picture of the catastrophe with the word struck across it */
 .tele .stamp-tier { position: absolute; z-index: 1; left: 0; right: 0; bottom: 18px; width: auto; margin: 0; font-size: 29px; }
 .tele .is-more { margin-top: 12px; }
+@media (max-width: 1023px) { .tele .stamp-tier.tier-thrived { font-size: min(25px, 5.4vw); letter-spacing: .02em; } }  /* "Gullab-yashnadi" stays on the picture */
 .tele.is-final .tele-pic { flex-basis: 210px; height: 210px; }
 .is-post .tele-pic { flex-basis: 170px; height: 170px; }
 .is-post .tele-tape + .tele-tape { margin-top: 11px; padding-top: 12px; border-top: 1px solid rgba(76, 10, 17, .3); }

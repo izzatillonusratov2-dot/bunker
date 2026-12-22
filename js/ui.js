@@ -233,7 +233,7 @@
 
   // The one obvious button for the host when timers are off.
   function hostNextButton(v) {
-    if (!v.hostNext) return "";
+    if (!root.BUNKER_HUD.hostStep(v)) return "";
     return `<div class="host-ctl" role="group" aria-label="${esc(t("hostBadge"))}">
         <button type="button" class="btn btn-primary" data-act="hostNext" data-intent="${esc(v.hostNext.intent)}">${esc(root.BUNKER_HUD.hostLabel(v))}</button>
       </div>`;

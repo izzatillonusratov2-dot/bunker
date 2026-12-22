@@ -184,6 +184,11 @@
     const p = P(s, s.turn.pid);
     return p && human(s, p) && s.turn.count < s.turn.required && hiddenCats(p).length ? p : null;
   }
+  /** Who was voted out and still has to take somebody along. They are outside, so human() does not fit them. */
+  function picker(s) {
+    const p = s.phase === "revenge" && s.revenge && P(s, s.revenge.pid);
+    return p && !p.bot && !s.offline.includes(p.id) ? p : null;
+  }
   /** Who may still vote and has not. */
   const missingVoters = (s) => (s.phase === "vote" && s.vote ? eligibleVoters(s).filter((id) => !s.vote.votes[id] && s.vote.candidates.some((x) => x !== id)) : []);
   // Closing a vote nobody has cast would throw somebody out at random.
@@ -201,19 +206,22 @@
     if (owes(s)) return s.since + IDLE_MS;
     if (s.phase === "event") return s.since + eventHold(s);
     if (s.phase === "vote" && s.vote && noVoteYet(s)) return s.since + IDLE_MS;
+    if (picker(s)) return s.since + IDLE_MS;
     if (cardsMayWait(s)) return s.since + s.settings.resultTime * 1000;
     return null;
   }
 
   /* ---------- schedule recompute ---------- */
-  function recompute(c) {
+  // ballot: a vote is under way and will go on, so one of the people too many still leaves in this round
+  function recompute(c, ballot) {
     const s = c.s;
     const need = inside(s).length - s.capacity;
     if (need <= 0) { toEnding(c); return; }
     const rounds = [];
     for (let r = Math.max(2, s.round); r <= s.totalRounds; r++) rounds.push(r);
     if (!rounds.length) rounds.push(Math.max(2, s.round));
-    const alloc = spread(need, rounds);
+    let alloc = spread(need, rounds);
+    if (ballot && rounds[0] === s.round && !alloc[s.round]) alloc = Object.assign(spread(need - 1, rounds.slice(1)), { [s.round]: 1 });
     for (let r = 1; r <= Math.max(s.totalRounds, rounds[rounds.length - 1]); r++) {
       if (r < s.round) continue;
       const base = r === s.round ? s.done : 0;
@@ -528,6 +536,14 @@
     return t;
   }
 
+  /** The report is read: by everybody who is there and still at the table. */
+  function startWhenReady(c) {
+    const s = c.s;
+    if (s.phase !== "briefing") return;
+    const need = s.players.filter((p) => !p.out && !s.offline.includes(p.id));
+    if (need.length && need.every((p) => s.ready.includes(p.id))) startRound(c, 1);
+  }
+
   function resolveVote(c) {
     const s = c.s;
     const t = tally(s);
@@ -602,6 +618,7 @@
       if (p.action && p.action.id === "revenge" && !p.action.used && s.settings.actions && inside(s).length > 1) {
         s.phase = "revenge";
         s.revenge = { pid: p.id };
+        stir(c);
         setDeadline(c, s.settings.revengeTime * 1000);
         c.ev.push({ t: "revengeStart", pid: p.id });
         return;
@@ -788,7 +805,7 @@
       case "vote": return noVoteYet(s) && !s.waited ? null : step("closeVote");
       case "defense": return step("endDefense", { pid: s.defense.queue[s.defense.idx] });
       case "result": return hold ? null : step("closeResult");
-      case "revenge": return s.revenge && s.offline.includes(s.revenge.pid) ? { kind: "skipRevenge", intent: "skip" } : null;
+      case "revenge": return s.revenge && (s.waited || s.offline.includes(s.revenge.pid)) ? { kind: "skipRevenge", intent: "skip" } : null;
       default: return null;
     }
   }
@@ -996,8 +1013,7 @@
       case "briefingDone": {
         if (s.phase !== "briefing") return;
         if (!s.ready.includes(pid)) s.ready.push(pid);
-        const need = s.players.filter((p) => !s.offline.includes(p.id)).map((p) => p.id);
-        if (need.every((id) => s.ready.includes(id))) startRound(c, 1);
+        startWhenReady(c);
         return;
       }
       case "reveal": {
@@ -1086,12 +1102,9 @@
       case "setOnline": {
         const on = !!it.online;
         const has = s.offline.includes(pid);
-        if (on && has) { s.offline = s.offline.filter((x) => x !== pid); if (s.turn && s.turn.pid === pid) stir(c); }
+        if (on && has) { s.offline = s.offline.filter((x) => x !== pid); if ((s.turn && s.turn.pid === pid) || (s.revenge && s.revenge.pid === pid)) stir(c); }
         if (!on && !has) s.offline.push(pid);
-        if (s.phase === "briefing" && !on) {
-          const need = s.players.filter((p) => !s.offline.includes(p.id)).map((p) => p.id);
-          if (need.length && need.every((id) => s.ready.includes(id))) startRound(c, 1);
-        }
+        if (!on) startWhenReady(c);
         checkAllVoted(c);
         if (!on && !s.settings.timers) {
           if (s.phase === "reveal" && s.turn && s.turn.pid === pid) nextTurn(c);
@@ -1102,12 +1115,18 @@
       }
       case "kick": {
         const p = P(s, pid);
-        if (!p || p.out) return;
+        if (!p) return;
+        if (p.out) { // already outside; only a second name may still be expected from them
+          if (s.phase === "revenge" && s.revenge.pid === p.id) afterExclusion(c);
+          return;
+        }
         exclude(c, p, "kicked");
         if (s.phase === "end") return;
-        recompute(c);
+        const others = (ids) => ids.filter((x) => x !== p.id).length >= 2;
+        recompute(c, (s.phase === "vote" && others(s.vote.candidates)) || (s.phase === "defense" && others(s.defense.queue)) || (s.phase === "result" && s.result.target !== p.id));
         if (s.phase === "end") return;
-        if (s.phase === "reveal" && s.turn && s.turn.pid === p.id) { s.turnIdx++; startTurn(c); }
+        if (s.phase === "briefing") startWhenReady(c);
+        else if (s.phase === "reveal" && s.turn && s.turn.pid === p.id) { s.turnIdx++; startTurn(c); }
         else if (eventAsks(s) && s.event.pid === p.id) closeEvent(c);
         else if (s.phase === "vote") {
           s.vote.candidates = s.vote.candidates.filter((x) => x !== p.id);
@@ -1115,11 +1134,14 @@
           Object.keys(s.vote.votes).forEach((k) => { if (s.vote.votes[k] === p.id) delete s.vote.votes[k]; });
           if (s.vote.candidates.length < 2) afterExclusion(c); else checkAllVoted(c);
         } else if (s.phase === "defense") {
-          const q = s.defense.queue.filter((x) => x !== p.id);
+          const d = s.defense, speaking = d.queue[d.idx], at = d.queue.indexOf(p.id), q = d.queue.filter((x) => x !== p.id);
           if (q.length < 2) afterExclusion(c);
-          else { s.defense.queue = q; s.defense.idx = Math.min(s.defense.idx, q.length - 1); }
+          else if (q.length < d.queue.length) {
+            d.queue = q;
+            if (at < d.idx) d.idx--;
+            if (speaking === p.id) settleDefense(c); // the next one, or the second vote
+          }
         } else if (s.phase === "result" && s.result.target === p.id) afterExclusion(c);
-        else if (s.phase === "revenge" && s.revenge.pid === p.id) afterExclusion(c);
         return;
       }
       default: fail("notNow");

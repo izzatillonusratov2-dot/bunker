@@ -185,7 +185,9 @@
     const a = self.action;
     if (a && !a.used && v.settings.actions && Math.random() < 0.25) {
       const def = E.cardDef("action", a.id);
-      const ok = (def.when === "anytime" && (v.phase === "discuss")) ||
+      // already safe, or already counting twice (an event did it): the engine would refuse, the card stays for later
+      const had = (def.fx.type === "immunity" && v.effects.immune.includes(me)) || (def.fx.type === "doubleVote" && v.effects.double.includes(me));
+      const ok = had ? false : (def.when === "anytime" && (v.phase === "discuss")) ||
         (def.when === "beforeVote" && v.phase === "discuss" && (v.sched[v.round - 1] - v.done) > 0) ||
         (def.when === "afterVote" && v.phase === "result" && v.result && v.result.target === me);
       if (ok) {

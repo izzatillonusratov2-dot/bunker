@@ -30,7 +30,8 @@ body:not(.may-leave):not(.is-outside) .hatch::before { background-image: none; }
   font: 700 16.5px/1.1 var(--f); color: #fff; text-shadow: 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, .95), 0 0 3px #000;
   background: rgba(5, 7, 10, .3); box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, .62); transition: opacity 500ms;
 }
-.tag3-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag3-name { min-width: 3.9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* never squeezed to "R..." */
+.tag3:has(.tag3-note):not(.is-out) { max-width: 260px; }  /* one mark more: the plate grows, the name stays */
 .tag3-bot { flex: none; padding: 3px 3px 1px; font: 700 11px/1 var(--ft); color: #0b0c10; background: #c3ccd9; }
 .guests.is-many .tag3-bot { position: absolute; right: 0; top: -7px; font-size: 9.5px; padding: 2px 2px 0; }  /* a full room: the name keeps the width */
 .tag3-note { flex: none; padding-left: 7px; font-weight: 600; font-size: 14px; border-left: 1px solid rgba(255, 255, 255, .5); }
@@ -248,6 +249,9 @@ body.is-glass:has(.g3.has-lift) .toasts { bottom: auto; top: calc(max(8px, env(s
 /* enough room for the whole card face: label, picture and words can be read without lifting it */
 @media (min-width: 1280px) {
   .g3 { --hand: 190px; }
+  /* the cards have words here: the fan is flatter, so that nothing of them ends below the screen */
+  .g3 .hc:not(.hc-act) { transform: translateY(calc(var(--y, 0px) + var(--k) * var(--k) * .35px)) rotate(calc(var(--k) * .8deg)); }
+  .g3 .hc.is-open:not(.hc-act) { --y: 4px; }
   .g3 .hc:not(.hc-act) .hc-idx { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 32px; display: flex; align-items: center; gap: 5px; padding: 5px 7px 0; }
   .g3 .hc:not(.hc-act) .hc-idx b { position: static; translate: none; writing-mode: horizontal-tb; rotate: none; padding-top: 2px; font-size: 15px; }
   .g3 .hc:not(.hc-act) .hc-idx svg { display: block; flex: none; width: 17px; height: 17px; }
