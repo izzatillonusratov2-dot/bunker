@@ -1,7 +1,7 @@
 /*
  * BUNKER — host. Runs inside the host player's tab and is the authority for the room.
  * Wraps the engine: lobby, intents -> engine, timers, per-player views, heartbeat,
- * reconnect by token, kick, offline handling, bots (local mode), and save/restore so a
+ * reconnect by token, kick, offline handling, bots, and save/restore so a
  * host refresh doesn't end the game.
  */
 (function (root) {
@@ -143,7 +143,7 @@
           return;
         }
         case "addBot": {
-          if (!isHost || H.game || !H.local) return;
+          if (!isHost || H.game) return;
           if (H.players.length >= MAX_PLAYERS) return errorTo(pid, "errFull");
           const n = H.players.filter((p) => p.bot).length + 1;
           const names = root.BUNKER_BOTNAMES || ["Bot"];
@@ -283,7 +283,7 @@
 
     /* ---------- bots ---------- */
     function scheduleBots() {
-      if (!H.local || !H.game || !root.BUNKER_BOTS) return;
+      if (!H.game || !root.BUNKER_BOTS) return;
       H.players.forEach((p) => {
         if (!p.bot || H.botTimers.has(p.id)) return;
         const view = E.viewFor(H.game, p.id);

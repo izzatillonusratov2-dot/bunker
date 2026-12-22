@@ -101,7 +101,7 @@
       <p class="door-line" aria-live="polite">${esc(say)}</p>
       ${app.ui.set ? settings(v, host) : ""}
       <div class="door-form">${tools ? `
-        <div class="door-tools">${btn("copyLink", t("copyLink"), host && need && !v.local ? "pl-go" : "", null, ICON.link)}${host && v.local ? btn("addBot", t("addBotShort"), "door-bot", null, "", n >= v.max ? "disabled" : "") : ""}${btn("doorSet", "", "pl-i", null, app.ui.set ? ICON.close : ICON.settings, `aria-label="${esc(t(app.ui.set ? "close" : "settings"))}" aria-expanded="${!!app.ui.set}" aria-controls="door-set"`)}</div>
+        <div class="door-tools">${btn("copyLink", t("copyLink"), host && need && !v.local ? "pl-go" : "", null, ICON.link)}${host ? btn("addBot", t("addBotShort"), "door-bot", null, "", n >= v.max ? "disabled" : "") : ""}${btn("doorSet", "", "pl-i", null, app.ui.set ? ICON.close : ICON.settings, `aria-label="${esc(t(app.ui.set ? "close" : "settings"))}" aria-expanded="${!!app.ui.set}" aria-controls="door-set"`)}</div>
         ${host ? btn("start", need ? t("needMore", { n: need }) : t("startGame"), need ? "door-main" : "pl-go door-main", null, "", need ? "disabled" : "") : ""}`
         : `<div class="door-tools">${btn("unmark", t("keepPlayer"))}${btn("kick", t("kick"), "pl-stop", { id: marked.id })}</div>`}
       </div></main>`;

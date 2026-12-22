@@ -1,5 +1,5 @@
 /*
- * BUNKER — test bots (local mode only). They play legal moves with short random delays.
+ * BUNKER — bots, for when too few friends are there. They play legal moves with short random delays.
  * decide(view, botId) -> { delay, intent } or null
  */
 (function (root) {
