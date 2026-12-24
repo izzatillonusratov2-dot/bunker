@@ -11,7 +11,7 @@
 .stage.is-ready canvas { opacity: 1; }
 .stage .tags { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 500ms ease; }
 .stage.is-ready .tags { opacity: 1; }
-.stage::before { content: attr(data-wait); position: absolute; left: 0; right: 0; top: 30%; padding: 0 20px; text-align: center; font: 700 26px/1.25 var(--ft); color: #fff; }
+.stage::before { content: attr(data-wait); position: absolute; left: 0; right: 0; top: 30%; padding: 0 20px; text-align: center; font: 800 26px/1.25 var(--ft); text-transform: uppercase; color: #fff; }
 .stage.is-ready::before { display: none; }
 .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 62%, rgba(3, 4, 6, .84) 97%); }
 
@@ -32,7 +32,7 @@ body:not(.may-leave):not(.is-outside) .hatch::before { background-image: none; }
 }
 .tag3-name { min-width: 3.9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* never squeezed to "R..." */
 .tag3:has(.tag3-note):not(.is-out) { max-width: 260px; }  /* one mark more: the plate grows, the name stays */
-.tag3-bot { flex: none; padding: 3px 3px 1px; font: 700 11px/1 var(--ft); color: #0b0c10; background: #c3ccd9; }
+.tag3-bot { flex: none; padding: 3px 3px 1px; font: 700 11px/1 var(--f); color: #0b0c10; background: #c3ccd9; }
 .guests.is-many .tag3-bot { position: absolute; right: 0; top: -7px; font-size: 9.5px; padding: 2px 2px 0; }  /* a full room: the name keeps the width */
 .tag3-note { flex: none; padding-left: 7px; font-weight: 600; font-size: 14px; border-left: 1px solid rgba(255, 255, 255, .5); }
 .tag3-tick { flex: none; width: 13px; height: 7px; margin: -5px 1px 0; border: solid #fff; border-width: 0 0 3px 3px; transform: rotate(-45deg); filter: drop-shadow(0 1px 2px #000); }
@@ -42,7 +42,7 @@ body:not(.may-leave):not(.is-outside) .hatch::before { background-image: none; }
 .tag3.is-off:not(.is-turn, .is-marked) { color: #d3dae4; }
 .tag3.is-out { flex-direction: column; gap: 5px; padding: 9px 13px 8px; font-weight: 600; color: #eef2f7; background: rgba(5, 7, 10, .55); box-shadow: none; }
 .tag3.is-out .tag3-name { max-width: 100%; }
-.tag3-stamp { padding: 6px 3px 0; font: 700 17px/1 var(--ft); color: #ff7a80; border-top: 1px solid rgba(255, 75, 82, .8); }
+.tag3-stamp { padding: 6px 3px 0; font: 800 17px/1 var(--ft); text-transform: uppercase; color: #ff7a80; border-top: 1px solid rgba(255, 75, 82, .8); }
 .tag3:is([data-side="1"], [data-side="-1"]) { min-height: 44px; }
 /* voted for, or a card held over them */
 .tag3:is(.is-marked, .is-over) { color: #fff; background: rgba(190, 14, 24, .62); box-shadow: inset 0 0 0 1.5px #fff; }
@@ -66,7 +66,7 @@ body.is-glass .g3-top { position: relative; z-index: 5; flex: none; display: fle
 .menu-btn { z-index: 1; }
 .menu { position: absolute; right: 8px; top: 100%; width: min(310px, calc(100vw - 16px)); max-height: calc(100dvh - 72px); margin-top: 8px; padding: 16px 22px 22px; pointer-events: auto; overflow-y: auto; scrollbar-width: none; --fine: #39414c; box-shadow: inset 0 0 0 2px var(--rim), inset 0 0 0 5px var(--bg), inset 0 0 0 6px var(--fine), 0 16px 40px rgba(0, 0, 0, .75); }
 .menu-round { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 2px 8px; font-size: 16px; color: var(--soft); }
-.menu-round b { font: 700 21px/1.1 var(--ft); color: #fff; }
+.menu-round b { font: 800 21px/1.1 var(--ft); text-transform: uppercase; color: #fff; }
 .menu-row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 54px; padding: 5px 2px 0; font: 600 19px/1.1 var(--f); color: var(--text); text-align: left; background: none; border: 0; border-top: 1px solid rgba(205, 213, 223, .2); }
 .menu-row:hover { color: #fff; background: linear-gradient(90deg, rgba(255, 255, 255, .08), transparent); }
 .menu-row svg { width: 25px; height: 25px; margin-top: -4px; color: var(--line); }
@@ -86,13 +86,13 @@ body.is-glass .g3-top { position: relative; z-index: 5; flex: none; display: fle
 .vote-nums { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .vote-nums li { display: flex; align-items: center; gap: 6px; padding: 0 0 0 8px; font: 700 14px/1.2 var(--f); background: rgba(5, 7, 10, .7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); }
 .vote-nums span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vote-nums b { min-width: 22px; padding: 3px 4px 1px; font: 700 18px/1 var(--ft); text-align: center; background: #b80f18; }
+.vote-nums b { min-width: 22px; padding: 3px 4px 1px; font: 800 18px/1 var(--ft); text-transform: uppercase; text-align: center; background: #b80f18; }
 .turn-left { display: block; font-size: .8em; color: var(--red-lit); }
 .status-main.is-quiet { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .g3 :is(.status-actions, .host-ctl) { display: flex; flex: 1 1 auto; gap: 9px; margin: 0; }
 .g3 .status-actions .pl { flex: 1 1 auto; padding-inline: 12px; }
 .g3 .host-ctl .pl { flex: 1 1 auto; }
-.outs { display: inline-block; margin-right: 10px; padding: 6px 9px 4px; font: 700 .84em/1 var(--ft); color: #fff; background: var(--band); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); text-shadow: none; }
+.outs { display: inline-block; margin-right: 10px; padding: 6px 9px 4px; font: 800 .84em/1 var(--ft); text-transform: uppercase; color: #fff; background: var(--band); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); text-shadow: none; }
 
 /* ---------- the hand ---------- */
 .hand {
@@ -178,7 +178,7 @@ body.is-glass .g3-top { position: relative; z-index: 5; flex: none; display: fle
 .ballot-pic { position: relative; grid-row: 1; min-height: 124px; background: radial-gradient(110% 100% at 50% 46%, transparent 50%, rgba(4, 5, 8, .6)), url("../assets/cards/pictures/outside.webp") 50% 50% / cover #0c0e12; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), inset 0 0 0 3px rgba(0, 0, 0, .55); }
 .stamp-ballot { position: absolute; left: 0; right: 0; bottom: 14px; padding-inline: 0; font-size: 16px; letter-spacing: .03em; }
 .ballot h2 { align-self: center; padding-top: 6px; font: 600 18px/1.2 var(--f); color: var(--soft); }
-.ballot h2 b { display: block; padding-bottom: 4px; font: 700 34px/1.05 var(--ft); color: #fff; overflow-wrap: anywhere; }
+.ballot h2 b { display: block; padding-bottom: 4px; font: 800 34px/1.05 var(--ft); text-transform: uppercase; color: #fff; overflow-wrap: anywhere; }
 .ballot-list { grid-column: 1 / -1; align-self: end; margin: 11px 0 0 6px; border-top: 1px solid rgba(211, 218, 228, .5); }
 .ballot-list li { display: flex; align-items: center; gap: 12px; min-height: 31px; padding-top: 4px; font-size: 17px; border-bottom: 1px solid rgba(211, 218, 228, .18); }
 .ballot-list li > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -268,11 +268,11 @@ body.is-glass:has(.g3.has-lift) .toasts { bottom: auto; top: calc(max(8px, env(s
 }
 
 /* ---------- the live count of votes ---------- */
-.votes-n { flex: none; min-width: 30px; margin: -4px -8px -1px 2px; padding: 4px 6px 1px; text-align: center; font: 700 26px/1 var(--ft); color: #fff; background: #b80f18; box-shadow: inset 0 0 0 1px #e6ebf2; text-shadow: none; }
+.votes-n { flex: none; min-width: 30px; margin: -4px -8px -1px 2px; padding: 4px 6px 1px; text-align: center; font: 800 26px/1 var(--ft); text-transform: uppercase; color: #fff; background: #b80f18; box-shadow: inset 0 0 0 1px #e6ebf2; text-shadow: none; }
 .votes-you { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; margin: 0; font: 700 19px/1.1 var(--f); color: #fff; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
-.votes-you b { min-width: 58px; padding: 4px 10px 0; text-align: center; font: 700 46px/1 var(--ft); background: #b80f18; box-shadow: inset 0 0 0 2px #e6ebf2; text-shadow: none; }
+.votes-you b { min-width: 58px; padding: 4px 10px 0; text-align: center; font: 800 46px/1 var(--ft); text-transform: uppercase; background: #b80f18; box-shadow: inset 0 0 0 2px #e6ebf2; text-shadow: none; }
 .vote-end, .vote-hint { flex: 1 1 100%; margin: 0; font: 700 17px/1.25 var(--f); color: #fff; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
-.vote-end .inline-timer { font: 700 26px/1 var(--ft); }
+.vote-end .inline-timer { font: 800 26px/1 var(--ft); text-transform: uppercase; }
 
 /* ---------- voice (js/voice.js): the square buttons, the light on who speaks, the crossed microphone ---------- */
 .voice { display: flex; gap: 8px; margin-right: 8px; }
@@ -297,7 +297,7 @@ body.is-glass .g3-top > :is(.menu-btn, .lang) { flex: none; }
 /* ---------- somebody else's card, shown to everybody (js/opened.js) ---------- */
 .opened { --card-w: min(230px, 60vw, calc((100vh - 370px) * 63 / 88)); position: fixed; left: 50%; top: 45%; z-index: 8; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: 94vw; pointer-events: none; perspective: 1200px; }
 .opened[hidden] { display: none; }
-.opened-name { margin: 0; max-width: min(340px, 92vw); padding: 9px 16px 6px; font: 700 19px/1.2 var(--ft); color: #fff; text-align: center; overflow-wrap: anywhere; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9, 0 8px 22px rgba(0, 0, 0, .6); }
+.opened-name { margin: 0; max-width: min(340px, 92vw); padding: 9px 16px 6px; font: 700 17px/1.2 var(--f); color: #fff; text-align: center; overflow-wrap: anywhere; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9, 0 8px 22px rgba(0, 0, 0, .6); }
 .opened-card { position: relative; width: var(--card-w); aspect-ratio: 63 / 88; transform-style: preserve-3d; cursor: pointer; pointer-events: auto; animation: openedTurn 620ms cubic-bezier(.4, .05, .3, 1) both; filter: none; }
 /* never in the way: on your own turn, on the flat screen, and while you are reading or choosing something, taps go through */
 .opened.is-through .opened-card, body.is-flat .opened-card, body:has(.g3:is(.has-over, .has-see, .has-look, .has-lift, .is-aiming), .menu) .opened-card { pointer-events: none; }
@@ -312,8 +312,8 @@ body.is-glass .g3-top > :is(.menu-btn, .lang) { flex: none; }
 @media (prefers-reduced-motion: reduce) { .opened-card, .opened .ink.is-new { animation: none; } }
 
 /* ---------- what a bot says (js/say.js): a small square plate at the person ---------- */
-.say { position: fixed; left: 0; top: 0; z-index: 9; box-sizing: border-box; width: max-content; max-width: min(250px, 68vw); margin: 0; padding: 7px 11px 6px; font: 600 15px/1.25 var(--ft); color: #fff; text-align: left; text-wrap: balance; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9, 0 8px 20px rgba(0, 0, 0, .6); pointer-events: none; }
+.say { position: fixed; left: 0; top: 0; z-index: 9; box-sizing: border-box; width: max-content; max-width: min(250px, 68vw); margin: 0; padding: 7px 11px 6px; font: 600 15px/1.25 var(--f); color: #fff; text-align: left; text-wrap: balance; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9, 0 8px 20px rgba(0, 0, 0, .6); pointer-events: none; }
 .say[hidden] { display: none; }
 .say b { display: block; margin-bottom: 2px; font-size: 12.5px; color: #c3ccd9; }
-.said-line { margin: 4px 0 2px; padding: 7px 10px 6px; font: 600 15px/1.3 var(--ft); color: #fff; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9; }
+.said-line { margin: 4px 0 2px; padding: 7px 10px 6px; font: 600 15px/1.3 var(--f); color: #fff; background: #0b0c10; box-shadow: inset 0 0 0 1.5px #c3ccd9; }
 @media (min-width: 1024px) { .say { max-width: 300px; font-size: 17px; } }

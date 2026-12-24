@@ -20,10 +20,10 @@
     return el;
   }
 
-  function back(word = "Bunker", sub = "") {
+  function back(word = "No Room", sub = "") {
     const el = document.createElement("article");
     el.className = "bk-card bk-card--back";
-    el.innerHTML = `<div class="bk-card__back">${P.wheel}<b>${esc(word)}</b>${sub ? `<i>${esc(sub)}</i>` : ""}</div>`;
+    el.innerHTML = `<div class="bk-card__back">${P.wheel}<b>${esc(word).replace(/ (.+)/, "<br><em>$1</em>")}</b>${sub ? `<i>${esc(sub)}</i>` : ""}</div>`;
     return el;
   }
 

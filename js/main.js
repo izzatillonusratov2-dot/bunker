@@ -150,7 +150,7 @@
     import("./entrance3d.js").then((m) => m.mount(hallEl, { calm: reduced, onFail: () => { if (no === h3.no) { closeHall("failed"); render(); } }, onTap: tapHall })).then(async (api) => {
       if (no !== h3.no) { api.dispose(); return; }
       h3.api = api; h3.at = null; h3.crew = null;
-      if (document.fonts) await document.fonts.load('700 40px "Bodoni Moda"', "BUNKER").catch(() => {});
+      if (document.fonts) await document.fonts.load('800 40px "Big Shoulders Stencil"', "NO ROOM").catch(() => {});
       await crew(true);
       if (no !== h3.no) return;
       h3.state = "on"; api.run(true); hallEl.classList.add("is-on");

@@ -19,7 +19,7 @@ body.is-glass .leaving { pointer-events: auto; cursor: pointer; height: 100%; }
 .leave-say { position: relative; width: min(680px, 100%); margin: 0 auto; padding: 0 20px max(52px, calc(env(safe-area-inset-bottom) + 34px)); text-align: center; text-shadow: var(--halo); transition: opacity 260ms; }
 .leaving.is-exit:not(.is-shut) .leave-say { opacity: 0; }
 .leave-say h2 { font: 600 22px/1.2 var(--f); color: #eef2f7; }
-.leave-say h2 b { display: block; margin-bottom: 6px; font: 700 54px/1.04 var(--ft); color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
+.leave-say h2 b { display: block; margin-bottom: 6px; font: 800 54px/1.04 var(--ft); text-transform: uppercase; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
 .leave-say h2 b.is-long { font-size: 38px; }
 .leave-say p { margin-top: 10px; font: 700 19px/1.25 var(--f); color: #fff; }
 .leave-stamp { width: fit-content; min-width: 236px; margin: 18px auto 0; padding-inline: 26px; font-size: 32px; text-shadow: none; animation: strike 380ms cubic-bezier(.2, .9, .2, 1) 160ms both; }
@@ -82,7 +82,7 @@ body:has(.fin) .stage-hint { display: none; }
 .fin-dock { z-index: 5; padding: 0 14px max(16px, env(safe-area-inset-bottom)); }
 .fin-btns { display: flex; justify-content: center; width: 100%; }
 .is-glass .fin-btns .pl { width: min(400px, 100%); min-height: 60px; }
-.fin-h { margin-bottom: 18px; font: 700 31px/1.12 var(--ft); color: #fff; text-align: center; text-wrap: balance; text-shadow: var(--halo); }
+.fin-h { margin-bottom: 18px; font: 800 31px/1.12 var(--ft); text-transform: uppercase; color: #fff; text-align: center; text-wrap: balance; text-shadow: var(--halo); }
 
 /* the last cards turn over, one after the other */
 .late { display: grid; grid-template-columns: repeat(var(--cols), var(--sw)); justify-content: center; gap: 9px; }
@@ -101,7 +101,7 @@ body:has(.fin) .stage-hint { display: none; }
 
 /* the door is shut */
 .seal-say { position: absolute; left: 0; right: 0; bottom: calc(112px + env(safe-area-inset-bottom)); padding: 0 14px; text-align: center; text-shadow: var(--halo); }
-.seal-say h1 { font: 700 46px/1.04 var(--ft); color: #fff; text-wrap: balance; }
+.seal-say h1 { font: 800 46px/1.04 var(--ft); text-transform: uppercase; color: #fff; text-wrap: balance; }
 .seal-say p { margin-top: 10px; font: 600 21px/1.25 var(--f); color: #eef2f7; }
 
 /* the verdict: the picture of the catastrophe with the word struck across it */
@@ -125,11 +125,11 @@ body:has(.fin) .stage-hint { display: none; }
 .sums li { display: grid; grid-template-columns: 24px 1fr; gap: 11px; font: 600 17px/1.3 var(--f); color: #eef2f7; }
 .sums .seal { width: 24px; height: 24px; padding: 3px 0 0; display: grid; place-items: center; font: 700 17px/1 var(--f); }
 .sums li span { padding-top: 2px; }
-.sums p { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(211, 218, 228, .45); font: 700 24px/1.2 var(--ft); color: #fff; }
+.sums p { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(211, 218, 228, .45); font: 800 24px/1.2 var(--ft); text-transform: uppercase; color: #fff; }
 
 /* back at the table */
 .fin-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 0 14px; font: 700 20px/1.2 var(--f); color: #fff; text-align: center; text-shadow: var(--halo); }
-.fin-line .tier-ink { padding: 7px 12px 5px; font: 700 18px/1 var(--ft); text-shadow: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55); }
+.fin-line .tier-ink { padding: 7px 12px 5px; font: 800 18px/1 var(--ft); text-transform: uppercase; text-shadow: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55); }
 .fin.at-table .dock:not([data-k="see"]) { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .fin.at-table.has-table .dock { padding-bottom: 0 !important; }
 .fin.at-table .fin-btns { padding: 18px 14px 0; }

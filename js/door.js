@@ -27,14 +27,30 @@
     return { k, x: W / 2, y };
   }
 
+  /** The room code: four enamel plates in silver frames, screwed onto the door. Nobody takes them for the name of the game. */
+  function plates(g, W, H, text) {
+    const h = H * .80, w = h * .80, gap = H * .085, top = (H - h) / 2, left = (W - 4 * w - 3 * gap) / 2;
+    [...text].forEach((ch, i) => {
+      const x = left + i * (w + gap), box = (d, f) => { g.fillStyle = f; g.fillRect(x + d, top + d, w - 2 * d, h - 2 * d); }, run = (...c) => { const l = g.createLinearGradient(x, top, x + w * .5, top + h); c.forEach((k, j) => l.addColorStop(j / (c.length - 1), k)); return l; };
+      g.save(); g.shadowColor = "#000"; g.shadowBlur = H * .07; g.shadowOffsetY = H * .022; box(0, "#000"); g.restore();
+      box(0, run("#ffffff", "#aeb6c1", "#e9edf2", "#8b939e")); box(H * .024, "#0c0d10"); box(H * .036, run("#d3101c", "#a80a14", "#8c0710"));
+      g.fillStyle = "#fff"; for (const sx of [.12, .88]) for (const sy of [.10, .90]) { g.beginPath(); g.arc(x + w * sx, top + h * sy, H * .013, 0, 7); g.fill(); }
+      g.font = `800 ${h * .72}px "Big Shoulders Stencil", "Arial Narrow", sans-serif`; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#fff";
+      const m = g.measureText(ch), up = m.actualBoundingBoxAscent, k = Math.min(1, w * .70 / (m.actualBoundingBoxRight + m.actualBoundingBoxLeft));
+      g.setTransform(k, 0, 0, 1, x + w / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 * k, 0); g.fillText(ch, 0, top + h / 2 + (up - m.actualBoundingBoxDescent) / 2); g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = "start";
+    });
+  }
   function letters(c, text) {
-    const g = c.getContext("2d"), W = c.width, H = c.height; g.clearRect(0, 0, W, H); if (!text) return;
-    const long = text.length > 4, size = H * (long ? .72 : .9), space = long ? 14 : 44;
-    g.font = `700 ${size}px "Bodoni Moda", Didot, serif`; g.textBaseline = "alphabetic"; g.fillStyle = "#fff";
-    const w = [...text].map((x) => g.measureText(x).width), all = w.reduce((a, b) => a + b, 0) + space * (text.length - 1), k = Math.min(1, (W - 20) / all); let x = (W - all * k) / 2; const base = H / 2 + size * .355;
-    const from = x, line = () => { x = from; [...text].forEach((ch, i) => { g.setTransform(k, 0, 0, 1, x, 0); g.fillText(ch, 0, base); x += (w[i] + space) * k; }); };
-    // a dark bed first, so the code stays readable where the lamp shines on the door
-    g.save(); g.shadowColor = "#000"; g.shadowBlur = H * .1; line(); line(); g.shadowBlur = H * .03; line(); g.shadowColor = "transparent"; line(); g.restore();
+    const g = c.getContext("2d"), W = c.width, H = c.height; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); if (!text) return;
+    if (text.length === 4) { plates(g, W, H, text); return; }
+    // the name, sprayed through a stencil: the first word white, the second red
+    const size = H * .82, word = size * .30, space = size * .035;
+    g.font = `800 ${size}px "Big Shoulders Stencil", "Arial Narrow", sans-serif`; g.textBaseline = "alphabetic";
+    let red = false, at = 0; const run = [...text].map((ch) => { if (ch === " ") { red = true; at += word; return null; } const o = { ch, at, red }; at += g.measureText(ch).width + space; return o; }).filter(Boolean);
+    const k = Math.min(1, (W - 24) / (at - space)), from = (W - (at - space) * k) / 2, m = g.measureText("O"), base = H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    const line = (dark) => run.forEach((o) => { g.fillStyle = dark ? "#000" : o.red ? "#e3060e" : "#fff"; g.setTransform(k, 0, 0, 1, from + o.at * k, 0); g.fillText(o.ch, 0, base); });
+    // a dark bed first, so the letters stay readable where the lamp shines on the door
+    g.save(); g.shadowColor = "#000"; g.shadowBlur = H * .1; line(true); line(true); g.shadowBlur = H * .03; line(true); g.restore(); line(); g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /* ---------- pieces ---------- */

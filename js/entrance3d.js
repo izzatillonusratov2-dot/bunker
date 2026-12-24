@@ -85,7 +85,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   const signPic = document.createElement("canvas"); signPic.width = 1024; signPic.height = 320; const signTex = new THREE.CanvasTexture(signPic); signTex.anisotropy = 4;
   const paint = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .594).translate(0, SILL + 2.735, LEAF + .012), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ink: { value: signTex }, a: { value: closed }, eye: { value: EYE }, light: shared.light, dim: leafSlide.uniforms.dim },
     vertexShader: "varying vec3 w; varying vec2 u; void main(){ w = position; u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: `uniform sampler2D ink, a; uniform vec3 eye; uniform float light, dim; varying vec3 w; varying vec2 u; void main(){ vec3 d = w - eye; vec2 p = d.xy / -d.z; vec3 c = texture2D(a, vec2((p.x + ${HALF}) / ${2 * HALF}, (p.y + 1.2) / 2.25)).rgb; float l = dot(c, vec3(.3, .6, .1)); vec4 k = texture2D(ink, u); gl_FragColor = vec4(min(vec3(1.), vec3(.90, .94, 1.) * (l * 2.4 + .60)) * k.r * light * dim, k.a * .97);
+    fragmentShader: `uniform sampler2D ink, a; uniform vec3 eye; uniform float light, dim; varying vec3 w; varying vec2 u; void main(){ vec3 d = w - eye; vec2 p = d.xy / -d.z; vec3 c = texture2D(a, vec2((p.x + ${HALF}) / ${2 * HALF}, (p.y + 1.2) / 2.25)).rgb; float l = dot(c, vec3(.3, .6, .1)); vec4 k = texture2D(ink, u); gl_FragColor = vec4(min(vec3(1.), vec3(.90, .94, 1.) * (l * 2.4 + .60)) * k.rgb * light * dim, k.a * .97);
       #include <colorspace_fragment>
     }` })); paint.renderOrder = 1; leaf.add(paint);
   let said = "";

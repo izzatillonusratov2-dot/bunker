@@ -34,7 +34,7 @@
   content: ""; position: absolute; inset: calc(2 * var(--u)); padding: calc(.75 * var(--u)); border-radius: 4px; background: var(--foil); pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.bk-card__label { display: flex; align-items: center; gap: 2.4cqw; min-height: 11cqw; padding: 0 1.2cqw 0 2cqw; font: 700 8.6cqw/1 var(--ft); text-shadow: 0 .4cqw .8cqw rgba(0, 0, 0, .6); }
+.bk-card__label { display: flex; align-items: center; gap: 2.4cqw; min-height: 11cqw; padding: 0 1.2cqw 0 2cqw; font: 800 8.6cqw/1 var(--ft); text-transform: uppercase; text-shadow: 0 .4cqw .8cqw rgba(0, 0, 0, .6); }
 .bk-card__label span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bk-card__label svg { flex: none; width: 8.4cqw; height: 8.4cqw; opacity: .9; }
 .bk-card__label svg * { --paper: var(--c); }
@@ -42,7 +42,7 @@
 .bk-card__text {
   position: relative; display: grid; align-content: center; min-height: 30cqw; max-height: 46cqw; padding: 3.4cqw 4cqw 3cqw; overflow: hidden;
   color: var(--ink); background: var(--sheet); border-radius: 2.7px;
-  font: 700 var(--fit, 7.4cqw)/1.16 var(--ft); text-align: center; text-wrap: balance; hyphens: manual;
+  font: 700 var(--fit, 7.4cqw)/1.16 var(--f); text-align: center; text-wrap: balance; hyphens: manual;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent), inset 0 0 5cqw color-mix(in srgb, var(--c) 28%, transparent);
 }
 .bk-card__text small { display: block; margin-top: 1.8cqw; font: 600 .74em/1.22 var(--f); color: #33383f; }
@@ -53,6 +53,7 @@
 /* --- the shared back --------------------------------------------------- */
 .bk-card--back { --c: #14171c; --paper: #14171c; grid-template-rows: 1fr; background: radial-gradient(circle at 50% 45%, rgba(190, 20, 28, .5), transparent 70%), var(--engrave), linear-gradient(#20242b, #0a0b0e); }
 .bk-card__back { display: grid; place-items: center; align-content: center; gap: 4cqw; margin: 1cqw; color: #d3dae4; box-shadow: inset 0 0 0 .5cqw rgba(211, 218, 228, .5); }
-.bk-card__back svg { width: 48cqw; height: 48cqw; }
-.bk-card__back b { font: 700 13cqw/1 var(--ft); }
+.bk-card__back svg { width: 44cqw; height: 44cqw; }
+.bk-card__back b { font: 800 21cqw/.9 var(--ft); text-transform: uppercase; text-align: center; letter-spacing: .01em; }
+.bk-card__back em { font-style: normal; color: #ff2b36; }
 .bk-card__back i { font: 600 5cqw/1 var(--f); opacity: .8; }

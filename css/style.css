@@ -4,10 +4,19 @@
  * The 3D screens add table.css, look.css, entrance.css and outside.css; the cards are assets/cards/cards.css.
  */
 
+/* The two letters of the game, kept here so nothing jumps and nothing waits for another server (Google Fonts, OFL: assets/fonts/).
+ * Big Shoulders Stencil: paint on a steel door. Always in capitals: the name, headings, big numbers, stamps.
+ * Inter Tight: everything small. Its ascent is set so that the words stand where the plates and buttons expect them. */
+@font-face { font-family: "Big Shoulders Stencil"; font-weight: 800; font-display: swap; size-adjust: 114%; src: url("../assets/fonts/stencil.woff2") format("woff2"); }
+@font-face { font-family: "Big Shoulders Stencil"; font-weight: 800; font-display: swap; size-adjust: 114%; src: url("../assets/fonts/stencil-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "Inter Tight"; font-weight: 500 700; font-display: swap; ascent-override: 76%; descent-override: 25%; line-gap-override: 0%; src: url("../assets/fonts/inter-tight.woff2") format("woff2"); }
+@font-face { font-family: "Inter Tight"; font-weight: 500 700; font-display: swap; ascent-override: 76%; descent-override: 25%; line-gap-override: 0%; src: url("../assets/fonts/inter-tight-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "Inter Tight"; font-weight: 500 700; font-display: swap; ascent-override: 76%; descent-override: 25%; line-gap-override: 0%; src: url("../assets/fonts/inter-tight-cyr.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
 :root {
-  /* letters: --f for everything you press and read, --ft for names of things: the door, cards, headings */
-  --f: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
-  --ft: "Bodoni Moda", "Didot", "Bodoni 72", serif;
+  /* --f for everything you press and read, --ft (in capitals) for names of things: the door, headings, numbers, stamps */
+  --f: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --ft: "Big Shoulders Stencil", "Inter Tight", "Arial Narrow", sans-serif;
 
   --room: #050608;                       /* behind everything */
   --black: #0d0f13;                      /* plates */
@@ -73,7 +82,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .pl-s.pl-i { width: 46px; }
 
 /* ---------- a word struck across a picture or a plate ---------- */
-.stamp { display: block; padding: .5em .35em .44em; color: #fff; background: var(--band); font: 700 25px/1 var(--ft); letter-spacing: .05em; text-align: center; text-transform: uppercase; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .7), 0 6px 16px rgba(0, 0, 0, .7); pointer-events: none; }
+.stamp { display: block; padding: .5em .35em .44em; color: #fff; background: var(--band); font: 800 25px/1 var(--ft); letter-spacing: .05em; text-align: center; text-transform: uppercase; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .7), 0 6px 16px rgba(0, 0, 0, .7); pointer-events: none; }
 .stamp > span { display: block; }
 .stamp.is-new, .stamp-in, .stamp-slam { animation: strike 420ms cubic-bezier(.2, .9, .2, 1) 520ms both; }
 @keyframes strike { from { clip-path: inset(0 100% 0 0); filter: brightness(3); } 60% { clip-path: inset(0 0 0 0); filter: brightness(2.2); } to { clip-path: inset(0 0 0 0); filter: none; } }
@@ -101,8 +110,8 @@ body.is-flat::before { content: ""; position: fixed; inset: 0; z-index: -1; back
 .topbar.steel { background: rgba(8, 9, 11, .96); box-shadow: inset 0 -1.5px 0 var(--line), 0 8px 20px rgba(0, 0, 0, .5); }
 .tb-left { grid-area: left; display: flex; flex-direction: column; min-width: 0; }
 .tb-round, .tb-title { font-size: 16px; color: var(--soft); }
-.tb-phase { font: 700 27px/1.15 var(--ft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-timer { grid-area: timer; min-width: 2.6em; font: 700 46px/1 var(--f); font-variant-numeric: tabular-nums; text-align: right; }
+.tb-phase { font: 800 27px/1.15 var(--ft); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-timer { grid-area: timer; min-width: 2.6em; font: 800 46px/1 var(--ft); font-variant-numeric: tabular-nums; text-align: right; }
 .tb-timer.is-urgent, .inline-timer.is-urgent { color: var(--red-lit); }
 .tb-timer.is-paused { color: var(--dim); }
 .tb-timer.is-empty { min-width: 0; }
@@ -135,8 +144,8 @@ body.is-flat::before { content: ""; position: fixed; inset: 0; z-index: -1; back
 .btn-text { min-height: 44px; padding: 10px 4px; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
 
 /* ---------- the bunker and the log ---------- */
-.bunker h2, .log h2, .table-h, .dossier-head h2 { font: 700 25px/1.15 var(--ft); margin-bottom: 10px; }
-.cata-title { font: 700 23px/1.15 var(--ft); color: var(--red-lit); } .cata-text { margin-top: 8px; line-height: 1.4; color: var(--soft); }
+.bunker h2, .log h2, .table-h, .dossier-head h2 { font: 800 25px/1.15 var(--ft); text-transform: uppercase; margin-bottom: 10px; }
+.cata-title { font: 800 23px/1.15 var(--ft); text-transform: uppercase; color: var(--red-lit); } .cata-text { margin-top: 8px; line-height: 1.4; color: var(--soft); }
 .bunker-stats { display: grid; gap: 5px; margin: 16px 0; color: var(--soft); }
 .beds { display: flex; align-items: center; gap: 12px; font-size: 22px; color: var(--text); }
 .beds-row { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 120px; } .beds-row i { width: 14px; height: 9px; border: 1.5px solid var(--line); border-top-width: 4px; }
@@ -184,7 +193,7 @@ button.card:hover .face { box-shadow: inset 0 0 0 1px #fff, 0 12px 22px rgba(0, 
 .prows { display: grid; gap: 12px; }
 .prow { position: relative; padding: 0 14px 12px; color: var(--ink); background: var(--fibre), linear-gradient(#f6f3ef, #ddd9d8); box-shadow: 0 10px 22px rgba(0, 0, 0, .55); }
 .prow-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; width: calc(100% + 28px); min-height: 54px; margin: 0 -14px; padding: 15px 14px 7px; border: 0; background: none; color: inherit; text-align: left; }
-.prow-name { font: 700 22px/1.1 var(--ft); overflow-wrap: anywhere; }
+.prow-name { font: 800 22px/1.1 var(--ft); text-transform: uppercase; overflow-wrap: anywhere; }
 .prow-head .badges { grid-column: 1 / -1; grid-row: 2; } .prow-head .badges:empty { display: none; }
 .prow-count { grid-column: 2; grid-row: 1; font-size: 15px; color: var(--ink-soft); white-space: nowrap; }
 .prow :is(.prow-last, .prow-extra, .prow-peek), .prow-known li { font-size: 16px; line-height: 1.35; } .prow-known { display: grid; gap: 3px; }
@@ -202,27 +211,27 @@ button.card:hover .face { box-shadow: inset 0 0 0 1px #fff, 0 12px 22px rgba(0, 
 .overlay-inner { display: grid; gap: 16px; justify-items: center; width: min(560px, 100%); text-align: center; }
 .overlay-kicker, .result-sub, .tally-h, .tally-n { color: var(--soft); }
 .result-paper { width: 100%; padding: 24px 24px 60px; text-align: left; overflow: hidden; }
-.rp-cat, .rp-line span { color: var(--ink-soft); } .rp-name { margin: 8px 0 10px; font: 700 40px/1.05 var(--ft); overflow-wrap: anywhere; }
+.rp-cat, .rp-line span { color: var(--ink-soft); } .rp-name { margin: 8px 0 10px; font: 800 40px/1.05 var(--ft); text-transform: uppercase; overflow-wrap: anywhere; }
 .stamp-xl { position: absolute; left: 0; right: 0; bottom: 0; font-size: 27px; }
-.result-line { font: 700 34px/1.1 var(--ft); }
+.result-line { font: 800 34px/1.1 var(--ft); text-transform: uppercase; }
 .tally { width: 100%; max-width: 380px; text-align: left; } .tally li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0 4px; border-bottom: 1px solid rgba(205, 213, 223, .25); }
 .overlay-ctl { justify-content: center; margin-top: 0; }
 .sheet { justify-items: stretch; padding: 26px 24px 20px; text-align: left; }
-.sheet-title { font: 700 27px/1.12 var(--ft); } .sheet-text { line-height: 1.4; } .sheet-when, .sheet-sub { font-size: 16px; color: var(--ink-soft); } .sheet.steel .sheet-sub { color: var(--soft); }
+.sheet-title { font: 800 27px/1.12 var(--ft); text-transform: uppercase; } .sheet-text { line-height: 1.4; } .sheet-when, .sheet-sub { font-size: 16px; color: var(--ink-soft); } .sheet.steel .sheet-sub { color: var(--soft); }
 .sheet-step { padding-top: 12px; border-top: 1px solid rgba(18, 21, 27, .25); font-weight: 700; } .sheet-note { color: var(--mark); font-weight: 700; } .sheet .btn-text { justify-self: center; }
 .choice-list { display: grid; gap: 9px; } .choice-grid { grid-template-columns: 1fr 1fr; }
 
 /* ---------- the ending ---------- */
 .ending { display: grid; gap: 22px; max-width: 980px; margin: 0 auto; padding: 18px 14px 56px; }
-.end-title { font: 700 clamp(42px, 11vw, 76px)/1 var(--ft); } .end-sub { margin-top: 12px; font-size: 21px; color: var(--soft); }
+.end-title { font: 800 clamp(42px, 11vw, 76px)/1 var(--ft); text-transform: uppercase; } .end-sub { margin-top: 12px; font-size: 21px; color: var(--soft); }
 .verdict, .breakdown { padding: 26px 24px; }
-.verdict-h { font-size: 16px; color: var(--ink-soft); } .verdict-cata { margin: 4px 0; font: 700 24px/1.15 var(--ft); }
+.verdict-h { font-size: 16px; color: var(--ink-soft); } .verdict-cata { margin: 4px 0; font: 800 24px/1.15 var(--ft); text-transform: uppercase; }
 .stamp-tier { width: fit-content; margin: 10px 0 18px; padding-inline: 22px; font-size: 30px; }
 .epi { max-width: 36em; font-size: 19px; line-height: 1.42; } .epi + .epi { margin-top: 12px; } .epi-dim { color: var(--ink-soft); }
-.breakdown h2 { margin-bottom: 12px; font: 700 24px/1.15 var(--ft); }
+.breakdown h2 { margin-bottom: 12px; font: 800 24px/1.15 var(--ft); text-transform: uppercase; }
 .bd-list { display: grid; gap: 9px; } .bd-list li { display: grid; grid-template-columns: 1.6ch 1fr; gap: 8px; line-height: 1.35; } .bd-mark { font-weight: 700; } .bd-list .is-ok .bd-mark { color: var(--green); } .bd-list .is-bad .bd-mark { color: var(--mark); }
 .bd-score { margin-top: 14px; padding-top: 12px; border-top: 1.5px solid var(--ink); font-weight: 700; }
-.ledger { display: grid; gap: 22px; } .ledger h2 { margin-bottom: 8px; font: 700 24px/1.15 var(--ft); } .ledger-col ul { display: grid; gap: 6px; } .ledger-sub, .ledger-out li { color: var(--soft); line-height: 1.38; }
+.ledger { display: grid; gap: 22px; } .ledger h2 { margin-bottom: 8px; font: 800 24px/1.15 var(--ft); text-transform: uppercase; } .ledger-col ul { display: grid; gap: 6px; } .ledger-sub, .ledger-out li { color: var(--soft); line-height: 1.38; }
 .end-actions { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-end; align-items: center; }
 
 /* ---------- how it went: silver when it went well, steel, red ---------- */

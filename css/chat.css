@@ -8,7 +8,7 @@ body.is-flat.has-chat #main { padding-top: calc(var(--chat-h, 0px) + 18px); }  /
 .chat-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8b96a5 transparent; }
 .chat-list li { flex: none; align-self: flex-start; max-width: 94%; padding: 7px 11px 5px; font: 600 16px/1.25 var(--f); color: #fff; background: #0b0c10; box-shadow: inset 0 0 0 1px #6b7583; overflow-wrap: anywhere; pointer-events: auto; -webkit-user-select: text; user-select: text; }
 .chat-list li.is-mine { align-self: flex-end; box-shadow: inset 0 0 0 1px #dfe5ee; }
-.chat-list li b { display: block; margin-bottom: 1px; font: 700 13.5px/1.2 var(--ft); color: #c3ccd9; }
+.chat-list li b { display: block; margin-bottom: 1px; font: 700 13.5px/1.2 var(--f); color: #c3ccd9; }
 .chat-list li:has(.chat-out) b { display: inline; }
 .chat-list li > span { display: block; }
 .chat-list .is-empty { color: #c9d1dc; }
