@@ -46,8 +46,8 @@ export async function createRoom(renderer, { base, tex, small, home, light }) {
   return {
     env, walls, water, scenes: [walls, water.scene, near],
     /** From the back to the front. Each layer starts with an empty depth, they never stand in each other. */
-    draw(camera, dt) {
-      time.value = (time.value + dt) % 3600; renderer.render(walls, camera); renderer.clearDepth(); if (water.tick(camera, dt)) { renderer.render(water.scene, camera); renderer.clearDepth(); } renderer.render(near, camera); renderer.clearDepth();
+    draw(camera, dt, solid) {      // solid: from behind you the painted chairs stand in front of people, so their depth stays
+      time.value = (time.value + dt) % 3600; renderer.render(walls, camera); renderer.clearDepth(); if (water.tick(camera, dt)) { renderer.render(water.scene, camera); renderer.clearDepth(); } renderer.render(near, camera); if (!solid) renderer.clearDepth();
     },
     dispose() { for (const t of [env, bare, belt, things]) t.dispose(); for (const g of [shell, front]) g.dispose(); for (const q of [walls, near]) q.traverse((o) => o.material?.dispose()); water.dispose(); }
   };

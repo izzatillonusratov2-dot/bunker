@@ -26,7 +26,7 @@
     ui: { expanded: new Set(), drawer: false, selected: null, sheet: null,
       tab: null, lift: null, turned: null, play: null, mark: null, menu: false, drag: null, // over the 3D table: open thing (table, news, bunker), lifted card, card just turned, special card being aimed, marked person
       see: null, look: null, cat: "profession", log: false, found: null, inked: {}, set: false }, // whose cards you read, which of them is up close, the category on the cloth, the log in the menu, the room just found, cards just stamped
-    in3d: false, door: true, scene: null, out: false, fin: null, // js/finale.js: somebody is leaving, you stand outside, the pages of the ending
+    in3d: false, third: load("bunker-third") === "1", door: true, scene: null, out: false, fin: null, // js/finale.js: somebody is leaving, you stand outside, the pages of the ending
     anim: new Set(), wide: false, briefKey: null, briefDone: false
   };
   root.BUNKER_APP = app; // handy for tests and debugging
@@ -293,7 +293,7 @@
     if (!t3.api) return;
     if (t3.outs !== app.out && t3.state === "on") { t3.outs = app.out; t3.api.outside(app.out).catch(() => {}); }
     if (t3.running !== app.in3d || t3.runs !== t3.api) { t3.running = app.in3d; t3.runs = t3.api; t3.api.run(app.in3d); }
-    if (app.in3d) { const c = root.BUNKER_HUD.choice(app); t3.api.see(app.ui.see); t3.api.choose(c && !c.cats ? c : c ? { cands: [], marked: c.marked } : null); t3.api.retag(); insets3d(); }
+    if (app.in3d) { t3.api.person?.(app.third && !app.out ? 3 : 1); const c = root.BUNKER_HUD.choice(app); t3.api.see(app.ui.see); t3.api.choose(c && !c.cats ? c : c ? { cands: [], marked: c.marked } : null); t3.api.retag(); insets3d(); }
   }
   // a tap on somebody or something in the room. While somebody has to be chosen it means only that; else it opens what was tapped.
   function tapRoom(pid, thing) {
@@ -532,10 +532,14 @@
     if (msg.t === "chat") { Chat.onMessage(msg); return; }
     if (msg.t === "say") {
       const v = app.view; if (!v || !v.players) return;
-      root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(v, msg.pid), () => { if (!app.in3d) render(); }, msg.about ? (msg.about === v.you ? t("sayYou") : t("sayAbout", { name: UI.nameOf(v, msg.about) })) : msg.to ? (msg.to === v.you ? t("sayToYou") : t("sayTo", { name: UI.nameOf(v, msg.to) })) : "");
-      const said = root.BUNKER_SAY.current();
-      if (msg.voice && said && said.pid === msg.pid && said.text) root.BUNKER_BOTVOICE.say(msg.id, msg.voice, I.lang);
-      if (t3.state === "on" && root.BUNKER_SAY.current()) t3.api.speak(msg.pid, (msg.to || msg.about) === v.you ? "you" : msg.to || msg.about, root.BUNKER_SAY.current().text);
+      const about = msg.about ? (msg.about === v.you ? t("sayYou") : t("sayAbout", { name: UI.nameOf(v, msg.about) })) : msg.to ? (msg.to === v.you ? t("sayToYou") : t("sayTo", { name: UI.nameOf(v, msg.to) })) : "";
+      // the plate, the voice and the lips begin together, also when the line had to wait for another one
+      root.BUNKER_SAY.show(msg.pid, msg.id, UI.nameOf(v, msg.pid), () => { if (!app.in3d) render(); }, about, (text) => {
+        const at3 = () => t3.state === "on" && t3.api, to = (msg.to || msg.about) === v.you ? "you" : msg.to || msg.about, lips = (secs) => { if (at3() && text) at3().speak(msg.pid, to, text, secs); };
+        const no = Math.max(1, v.players.findIndex((p) => p.id === msg.pid) + 1);
+        const will = msg.voice && text && root.BUNKER_BOTVOICE.say(msg.id, msg.voice, I.lang, { no, pan: at3() ? (at3().pan?.(msg.pid) || 0) : 0, start: lips, level(x) { if (at3()) at3().sound?.(msg.pid, x); }, none: () => lips(), end() { if (at3()) at3().quiet?.(msg.pid); } });
+        if (!will) lips();
+      });
       return;
     }
     if (msg.t === "toast") { toast(t(msg.key, msg.vars)); return; }
@@ -904,6 +908,8 @@
       if (on) toast(t("hushDone", { name }), "", 5000);
     },
     lang(d) { I.setLang(d.v); render(); },
+    /** Your own eyes, or the camera behind your chair. */
+    eyes() { app.third = !app.third; store("bunker-third", app.third ? "1" : "0"); if (t3.api) t3.api.person?.(app.third ? 3 : 1); render(); },
     mute() { Snd.setMuted(!Snd.muted); render(); },
     create() { const n = readName(); if (!n) return; app.formError = null; Host.clearSaved(); createRoom(n); },
     join() {
@@ -1133,6 +1139,10 @@
     if (ev.key === "Escape" && root.BUNKER_HOW.open) { root.BUNKER_HOW.close(true); return; }
     if (ev.key === "Escape" && app.door && (app.ui.menu || app.ui.set || app.ui.mark)) { const back = app.ui.menu ? ".menu-btn" : app.ui.set ? "[data-act='doorSet']" : "[data-guest='" + app.ui.mark + "']"; app.ui.menu = app.ui.set = false; app.ui.mark = null; render(); focusOn(back); }
     if (ev.key === "Escape" && app.in3d) { if (app.scene) cutScene(); else if (app.ui.look) ACT.shutLook(); else if (app.ui.sure) ACT.unsure(); else if (app.ui.lift) ACT.drop({}); else if (app.ui.play) ACT.stopPlay({}); else if (app.ui.mark) ACT.unmark({}); else if (app.ui.tab || app.ui.see || app.ui.menu || (app.fin && app.fin.step && app.fin.step !== "table")) ACT.menu({}); }
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.code !== "KeyV" || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey || !app.in3d || app.out || app.scene || ev.target.closest("input, textarea, [contenteditable]")) return;
+    ev.preventDefault(); ACT.eyes();
   });
   // arrow keys look round the table, unless they are needed where the focus is
   const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };

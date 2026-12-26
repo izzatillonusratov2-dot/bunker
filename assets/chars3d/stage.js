@@ -5,11 +5,13 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Person } from "./person.js";
 import { stranger } from "./stranger.js";
 import { createRoom } from "./room.js";
+import { armchair, lap } from "./seat.js";
 
-const V = THREE.Vector3, D = Math.PI / 180;
+const V = THREE.Vector3, D = Math.PI / 180, clamp = THREE.MathUtils.clamp;
 export const TABLE_R = 1.2, TABLE_H = .76, EYE = 1.2, CAM_Z = TABLE_R + .48, SIT = -.374, SEAT = TABLE_R + .215, SEATS = 12, GAP = 360 / (SEATS + 1);
-/** Where a chair stands. i: 0 to n - 1, clockwise from the neighbour on your left. n: everybody except you. Up to seven sit opposite you, from eight they go all the way round. */
+/** Where a chair stands. i: -1 is your own, 0 to n - 1, clockwise from the neighbour on your left. n: everybody except you. Up to seven sit opposite you, from eight they go all the way round. */
 export function chair(i, n) {
+  if (i < 0) return { full: n > 7, a: 0, r: 0, x: 0, z: SEAT };
   const full = n > 7, far = full ? SEAT + .115 : SEAT, k = Math.min(i, n - 1 - i), room = full ? ([7, 4, 2][k] ?? 0) * (i < n / 2 ? 1 : -1) : 0, a = full ? (i + 1) * 360 / (n + 1) + room : 180 + (i - (n - 1) / 2) * GAP * 1.12, r = a * D;
   return { full, a, r, x: -Math.sin(r) * far, z: Math.cos(r) * far };
 }
@@ -61,6 +63,8 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   scene.add(new THREE.HemisphereLight("#a4c0f0", "#1c0c0e", .75));
   const fill = new THREE.PointLight("#dbe7ff", 1.6, 0, 2); fill.position.set(.5, 1.25, .75); scene.add(fill);      // light bounced off the table and papers
 
+  const back = new THREE.PointLight("#b9cdf5", 0, 0, 2); back.position.set(.9, 2.15, 2.75); scene.add(back);      // on your own shoulders, only when you see yourself
+
   // table: invisible, but it hides what is under it and catches the shadows
   const top = new THREE.CircleGeometry(TABLE_R, 96); top.rotateX(-Math.PI / 2); const hide = new THREE.Mesh(top, new THREE.MeshBasicMaterial({ colorWrite: false })); hide.position.y = TABLE_H; hide.renderOrder = -5; const catcher = new THREE.Mesh(top, new THREE.ShadowMaterial({ opacity: .72, color: "#000000" })); catcher.position.y = TABLE_H + .0015; catcher.receiveShadow = true; catcher.renderOrder = -4; scene.add(hide, catcher);
   const radio = new THREE.Mesh(new THREE.BoxGeometry(.18, .112, .1), hide.material); radio.position.set(.03, TABLE_H + .07, .02); radio.rotation.y = -.22; radio.renderOrder = -5; scene.add(radio);      // the painted radio hides hands behind it
@@ -71,7 +75,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   function person(id) {
     return people[id] ??= (async () => {
       if (!busy++) onBusy(true); try {
-        const [kind, n] = id.split(" "), c = byId[kind], cfg = { ...c, tune, tableY: TABLE_H, tableR: TABLE_R }, file = await (files[kind] ??= unpack(`cast/${kind}.glbz?${c.v}`).catch((e) => { delete files[kind]; throw e; })); if (SMALL) await (file.small ??= shrink(file.scene)); const g = n ? stranger(file, cfg, +n) : new Person(file, cfg); if (!n) delete files[kind]; g.still = g.root.getObjectByName("still"); g.stillHome = g.still?.position.clone(); g.id = id; g.name = n ? `Number ${n}` : c.en; g.root.visible = false; scene.add(g.root); return g;
+        const [kind, m] = id.split(/[ ~+]+/), n = id.includes(" ") && m, c = byId[kind], cfg = { ...c, tune, tableY: TABLE_H, tableR: TABLE_R }, file = await (files[kind] ??= unpack(`cast/${kind}.glbz?${c.v}`).catch((e) => { delete files[kind]; throw e; })); if (SMALL) await (file.small ??= shrink(file.scene)); const g = n ? stranger(file, cfg, +n) : new Person(file, cfg); if (!n) delete files[kind]; g.still = g.root.getObjectByName("still"); g.stillHome = g.still?.position.clone(); g.id = id; g.name = n ? `Number ${n}` : c.en; g.root.visible = false; scene.add(g.root); return g;
       } catch (e) { delete people[id]; throw e; } finally { if (!--busy) onBusy(false); }
     })();
   }
@@ -82,7 +86,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   /* three.js breaks if something is freed while it is still being prepared: freeing waits for that */
   let preparing = Promise.resolve();
   const compile = (...a) => { const p = renderer.compileAsync(...a); preparing = Promise.all([preparing, p]).catch(() => {}); return p; };
-  function wipe(root) { root.traverse((o) => { o.geometry?.dispose(); o.skeleton?.dispose(); for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); }
+  function wipe(root) { root.traverse((o) => { o.skeleton?.dispose(); if (o.userData.shared) return; o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); }
 
   let here = [];
   /* Whoever is outside the picture is not drawn. The ball round a person is set by hand: three.js would have to count it from every single point. */
@@ -106,6 +110,9 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
     bounds(g);
   }
   /** Seat these people round the table. One sits opposite you, a full table leaves only your own chair free, with some room for your elbows, so a raised arm beside you does not hide the others. */
+  /** Seen from behind you everybody has a lap, and you have a chair. */
+  let laps = false; const mine = armchair(); mine.position.set(0, 0, SEAT); mine.visible = false; scene.add(mine);
+  function legsOf(g) { if (laps && !g.lap) { g.lap = lap(g); } if (g.lap) g.lap.visible = laps; }
   function seat(list) { for (const g of here) g.root.visible = false; here = list; list.forEach((g, i) => { place(g, i, list.length); g.root.visible = true; g.eyes = "you"; }); }
   /** Send a person to the graphics card before anybody sees them, so they can appear within one picture. */
   async function ready(p) {
@@ -118,7 +125,7 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   }
   /** One person on this chair, looking the same way as whoever sat there before. */
   function sit(p, i, n, was) {
-    place(p, i, n); if (was) { p.eyes = was.eyes; p.look.copy(was.look); for (const k of ["hy", "hp", "hr", "by"]) p[k] = was[k]; } else p.eyes ??= "you"; p.root.visible = true; if (!here.includes(p)) here = [...here, p]; return p;
+    place(p, i, n); if (was) { p.eyes = was.eyes; p.look.copy(was.look); for (const k of ["hy", "hp", "hr", "by"]) p[k] = was[k]; } else p.eyes ??= "you"; p.root.visible = true; legsOf(p); if (!here.includes(p)) here = [...here, p]; return p;
   }
   function leave(g) { g.hush(); g.root.visible = false; here = here.filter((o) => o !== g); for (const o of here) if (o.eyes === g) o.eyes = "you"; }
   /** Somebody takes off the mask: the person of this profession sits in the same chair, looking the same way. */
@@ -130,25 +137,33 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   // ---------------------------------------------------------------- camera: fixed in your seat, it only turns and zooms
   let W = 1, H = 1, oy = 0, op = 0, still = calm; const tmp = new V(), now = { y: 0, p: 0, f: 40, sx: 0, sy: 0 }, speed = { y: 0, p: 0, f: 0, sx: 0, sy: 0 };
   /** What the camera should show, set by the page: { at, hw, hh } = a point, and half the width and height in metres that must fit around it. */
-  const S = { shot: () => ({ at: new V(0, 1.06, -1), hw: 2, hh: .58 }), inset: { top: 0, right: 0, bottom: 0, left: 0 }, maxFov: 78, tick: null, after: null, other: null, tap: null, onLost: null, drag: null };
+  const S = { shot: () => ({ at: new V(0, 1.06, -1), hw: 2, hh: .58 }), inset: { top: 0, right: 0, bottom: 0, left: 0 }, you: null, maxFov: 78, tick: null, after: null, other: null, tap: null, onLost: null, drag: null };
+  /* Third person: the camera hangs behind your shoulder and goes round you when you look round. */
+  const PIVOT = new V(0, 1.22, SEAT - .05), REACH = 1.95, RISE = .40, SIDE = .30, from = new V(); let third = false, away = 0;
+  /** Where the camera stands when it looks this way. up: how far the player has looked up or down by hand. */
+  function behind(out, y, up) { const e = clamp(RISE - up * .9, .04, 1.15), c = Math.cos(e) * REACH; return out.set(PIVOT.x + Math.sin(y) * c + Math.cos(y) * SIDE, PIVOT.y + Math.sin(e) * REACH, PIVOT.z + Math.cos(y) * c - Math.sin(y) * SIDE); }
   function aim() {
-    const { at, hw, hh } = S.shot(), d = tmp.copy(at).sub(HOME), L = Math.hypot(d.x, d.z), i = S.inset, fw = Math.max(W * .3, W - i.left - i.right), fh = Math.max(H * .3, H - i.top - i.bottom), v = Math.max(hh * H / fh, hw * H / fw) / L;
+    const { at, hw, hh } = S.shot(); if (third && !round2.visible) behind(from, Math.atan2(PIVOT.x - at.x, PIVOT.z - at.z), 0); else from.copy(HOME); const d = tmp.copy(at).sub(from), L = Math.hypot(d.x, d.z), i = S.inset, fw = Math.max(W * .3, W - i.left - i.right), fh = Math.max(H * .3, H - i.top - i.bottom), v = Math.max(hh * H / fh, hw * H / fw) / L;
     return { y: Math.atan2(-d.x, -d.z), p: Math.atan2(d.y, L), f: Math.min(S.maxFov, 2 * Math.atan(v) / D), sx: (i.left - i.right) / 2, sy: (i.top - i.bottom) / 2 };      // sx, sy: the middle of the part of the screen that is not covered by panels
   }
   /* Your head: it turns on a neck, leans a little after the mouse and breathes. So near things pass in front of far ones, as in a real room. */
   const NECK = .17, lean = { x: 0, y: 0, tx: 0, ty: 0 }; let breathe = 0;
   function head(dt) {
-    if (still || round2.visible) { camera.position.copy(HOME); return; }
+    const to = third && !round2.visible ? 1 : 0; away = still || round2.visible ? to : away + (to - away) * (1 - Math.exp(-dt * 5.5)); if (Math.abs(to - away) < .001) away = to; mine.visible = away > .12; if (S.you) S.you.root.visible = away > .12;
+    if (still || round2.visible) { if (to) behind(camera.position, now.y + oy, op); else camera.position.copy(HOME); return; }
     const y = now.y + oy, p = now.p + op, e = 1 - Math.exp(-dt * 3); lean.x += (lean.tx - lean.x) * e; lean.y += (lean.ty - lean.y) * e; breathe += dt;
     const side = lean.x * .055 + .007 * Math.sin(breathe * .43), c = Math.cos(y), s = Math.sin(y);
     camera.position.set(HOME.x - s * NECK + c * side, HOME.y + Math.sin(p) * NECK * .5 - lean.y * .03 + .004 * Math.sin(breathe * .9), HOME.z + (1 - c) * NECK * .4 - s * side);
+    if (away) { behind(from, y, op); from.x += c * side; from.z -= s * side; from.y += .006 * Math.sin(breathe * .7); camera.position.lerp(from, away); }
   }
+  /** on: the table is seen from behind you, with yourself at it. */
+  function person3(on) { if (third === !!on) return; third = laps = !!on; const l = lights.find(([o]) => o === back); l[1] = on ? 7 : 0; back.intensity = l[1] * level; recenter(); for (const g of here) legsOf(g); if (still) snap(); }
   const fling = { x: 0, y: 0 };      // a swipe rolls on for a moment
   const round = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function snap() { Object.assign(now, aim()); for (const k in speed) speed[k] = 0; oy = op = 0; }
   /** Where the player looked by hand becomes the start of the next camera move. */
   function recenter() { now.y = round(now.y + oy); now.p += op; oy = op = fling.x = fling.y = 0; }
-  function look(dy, dp) { oy += dy; op = THREE.MathUtils.clamp(op + dp, -.6 - now.p, .7 - now.p); }
+  function look(dy, dp) { oy += dy; op = third ? clamp(op + dp, -.85, .42) : clamp(op + dp, -.6 - now.p, .7 - now.p); }
   function move(dt) {
     if (Math.abs(fling.x) + Math.abs(fling.y) > .01) { if (!box.matches(":active")) look(fling.x * dt, fling.y * dt); const e = Math.exp(-dt * 4.5); fling.x *= e; fling.y *= e; }
     const g = aim(); if (still) { Object.assign(now, g); return; }
@@ -194,12 +209,12 @@ export async function createStage(box, { calm = false, busy: onBusy = () => {} }
   function frame(time, fixed) {
     if (fixed === undefined) { if (busy || queue.length) fine.rest(); fine.frame(time - last); } count++; if (fine.now.lamps > 1 && count % fine.now.lamps === 0) renderer.shadowMap.needsUpdate = true;
     const dt = fixed ?? Math.min(.05, Math.max(0, (time - last) / 1000)); last = time; if (S.other) { S.other(dt); return; } S.tick?.(dt, time); live(dt); move(dt);
-    camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); head(dt); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); S.after?.(dt); if (queue.length) { const [o, ok] = queue.shift(); send(o); ok(); } renderer.clear(); if (!round2.visible) walls.draw(camera, dt); renderer.render(scene, camera);
+    camera.fov = now.f; camera.rotation.set(now.p + op, now.y + oy, 0, "YXZ"); head(dt); camera.setViewOffset(W, H, -now.sx, -now.sy, W, H); camera.updateMatrixWorld(); view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); S.after?.(dt); if (queue.length) { const [o, ok] = queue.shift(); send(o); ok(); } renderer.clear(); if (!round2.visible) walls.draw(camera, dt, away > .5); renderer.render(scene, camera);
   }
   const run = (on) => { running = on; if (!on) flush(); fine.rest(); last = performance.now(); renderer.setAnimationLoop(on ? (t) => frame(t) : null); };
   const flush = () => { const all = queue; queue = []; all.forEach(([, ok]) => ok()); };
   function dispose() { gone = true; deaf(); run(false); walls.dispose(); doorSide?.forEach((t) => t.dispose()); off.abort(); ro.disconnect(); renderer.domElement.remove(); here = []; preparing.then(() => { wipe(scene); scene.environment?.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); }
   size(); await Promise.all(walls.scenes.map((s) => compile(s, camera)));
-  Object.defineProperties(S, { here: { get: () => here }, W: { get: () => W }, H: { get: () => H } });
-  return Object.assign(S, { renderer, scene, camera, room: glow, walls: walls.walls, aquarium: walls.water, lamp, fill, JOBS, CAST, byId, person, release, seat, place, sit, leave, ready, swap, snap, recenter, look, size, toScreen, light, tint, side, tex, frame, run, dispose });
+  Object.defineProperties(S, { here: { get: () => here }, W: { get: () => W }, H: { get: () => H }, third: { get: () => third && !round2.visible } });
+  return Object.assign(S, { renderer, scene, camera, room: glow, walls: walls.walls, aquarium: walls.water, lamp, fill, JOBS, CAST, byId, person, release, seat, place, sit, leave, ready, swap, snap, recenter, look, size, toScreen, light, tint, side, person3, tex, frame, run, dispose });
 }

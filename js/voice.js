@@ -41,7 +41,7 @@
     try {
       const an = ctx.createAnalyser(); an.fftSize = 512;
       const node = ctx.createMediaStreamSource(src); node.connect(an); // never to the speakers: the <audio> element plays it
-      return { an, node, data: new Uint8Array(an.fftSize), peak: 0.05, level: 0 };
+      return { an, node, data: new Uint8Array(an.fftSize), peak: 0.05, level: 0, floor: 0.008 };
     } catch (e) { return null; }
   }
   function loudness(m) {
@@ -50,8 +50,10 @@
     let e = 0;
     for (let i = 0; i < m.data.length; i++) { const x = (m.data[i] - 128) / 128; e += x * x; }
     const rms = Math.sqrt(e / m.data.length);
-    m.peak = Math.max(0.05, m.peak * 0.995, rms);
-    const now = rms > 0.015 ? Math.max(0, rms / m.peak - 0.15) / 0.85 : 0;
+    m.peak = Math.max(0.06, m.peak * 0.995, rms);
+    // a fan, a street, a cheap microphone: what never stops is not somebody talking. Quickly down, slowly up
+    m.floor += (rms - m.floor) * (rms < m.floor ? 0.25 : 0.006);
+    const now = rms > Math.max(0.015, m.floor * 2.2) ? Math.max(0, rms / m.peak - 0.15) / 0.85 : 0;
     m.level += (now - m.level) * (now > m.level ? 0.7 : 0.3);
     return m.level < 0.02 ? 0 : m.level;
   }

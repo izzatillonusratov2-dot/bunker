@@ -204,7 +204,7 @@
       const B = root.BUNKER_BOTS, msg = { t: "say", pid: l.pid, id: l.id }, voice = B && B.voice ? B.voice(H.game, l.pid) : null;
       if (l.about) msg.about = l.about;
       if (l.to) msg.to = l.to;
-      if (voice && H.settings.botVoices !== false) msg.voice = voice;        // which recording fits; nothing while neither job nor age is open
+      if (H.settings.botVoices !== false) msg.voice = voice || "mask";        // which recording fits; the same muffled voice for everybody while neither job nor age is open
       if (B && B.heard) B.heard(l, H.game);
       H.players.filter((p) => !p.bot).forEach((p) => post(p.id, msg));
     }

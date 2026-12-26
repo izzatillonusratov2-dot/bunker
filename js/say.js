@@ -3,7 +3,7 @@
  * people write in the chat (js/chat.js). People come first: a bot never takes the place of what a person wrote.
  * On the 3D table it lies on its own layer and looks for a free place near the name tag: never on a name,
  * a card or a button. On the flat screen js/ui.js puts it into the person's row; while that row is not on the screen, the plate lies at the bottom.
- *   BUNKER_SAY.show(playerId, lineId, name, redraw, about)   about: "about Rustam", or nothing
+ *   BUNKER_SAY.show(playerId, lineId, name, redraw, about, begin)   about: "about Rustam", or nothing; begin(text): the plate is there now, so the voice can start
  *      BUNKER_SAY.write({ pid, name, text, out }, redraw)
  *   BUNKER_SAY.current() -> { pid, name, text, out } | null      BUNKER_SAY.clear(onlyBots)
  */
@@ -88,7 +88,7 @@
     const f = done; done = null;
     if (f) f();
   }
-  function show(pid, id, name, redraw, about) { if (lineOf(id)) queue({ pid, id, name, redraw, about }); }
+  function show(pid, id, name, redraw, about, begin) { if (lineOf(id)) queue({ pid, id, name, redraw, about, begin }); }
   function write(m, redraw) { queue({ pid: m.pid, name: m.name, text: m.text, out: m.out, redraw }); }
   function queue(x) {
     // a bot's line makes room at once, a person's stays long enough to be read
@@ -105,6 +105,7 @@
     const flat = document.body.classList.contains("is-flat");
     timer = setTimeout(over, (flat ? 6000 : 2600) + Math.min(170, textOf(x).length) * 35);
     if (redraw) redraw();
+    if (x.begin) x.begin(textOf(x));
     if (!frame) seek();
   }
   root.BUNKER_SAY = { show, write, clear, current };

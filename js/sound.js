@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
   const KEY = "bunker-mute";
-  let ctx = null, master = null, humNodes = null, noiseBuf = null;
+  let ctx = null, master = null, voices = null, speaking = 0, humNodes = null, noiseBuf = null;
   let walls = null, behind = false; // the background loops go through the wall when you stand outside
   let muted = false;
   try { muted = localStorage.getItem(KEY) === "1"; } catch (e) { /* */ }
@@ -33,6 +33,7 @@
     comp.threshold.value = -14; comp.ratio.value = 4;
     master.connect(comp); comp.connect(ctx.destination);
     walls = ctx.createBiquadFilter(); walls.type = "lowpass"; walls.Q.value = .4; walls.frequency.value = behind ? 300 : 18000; walls.connect(master);
+    voices = ctx.createGain(); voices.gain.value = muted ? 0 : 1; voices.connect(comp);      // the bots have their own way out: they do not step back with the noises
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -289,8 +290,28 @@
 
   /** One recorded sentence. wanted(): still right to play it once it is here? -> Promise of a function that ends it softly, or null. */
   const clips = new Map();
-  function clip(url, wanted, over) {
+  /** how, for a bot: { voice: true, rate: pitch, tone, body: dB of the highs and the lows, pan, mask: through a gas mask, begin(seconds), level(0 to 1) } */
+  function clip(url, wanted, over, how) {
     if (!ready()) return Promise.resolve(null);
+    return fetchClip(url).then((buf) => {
+      if (!ready() || !wanted()) return null;
+      const src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = buf; src.connect(g);
+      if (!how || !how.voice) { g.connect(master); src.onended = over; src.start(); return () => { g.gain.setTargetAtTime(0, ctx.currentTime, .04); try { src.stop(ctx.currentTime + .25); } catch (e) { /* */ } }; }
+      src.playbackRate.value = how.rate; g.gain.value = how.mask ? 1.5 : 1.25;
+      const chain = [g], node = (type, f, v, q) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; if (v !== undefined) n.gain.value = v; if (q) n.Q.value = q; chain.push(n); };
+      if (how.mask) { node("highpass", 320); node("lowpass", 2500); node("peaking", 1150, 7, 1.1); } else { node("lowshelf", 240, how.body); node("highshelf", 2600, how.tone); }
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = how.pan; chain.push(p); }
+      const an = ctx.createAnalyser(), data = new Uint8Array(512); an.fftSize = 512; g.connect(an);
+      chain.forEach((n, i) => n.connect(chain[i + 1] || voices));
+      const watch = setInterval(() => { an.getByteTimeDomainData(data); let e = 0; for (const x of data) e += (x - 128) * (x - 128); how.level(Math.min(1, Math.sqrt(e / data.length) / 128 * 2.7)); }, 40);
+      let done = false; const finish = () => { if (done) return; done = true; clearInterval(watch); how.level(0); speaking--; settle(); chain[chain.length - 1].disconnect(); };
+      src.onended = () => { finish(); over(); }; speaking++; settle(); src.start(); how.begin(buf.duration / how.rate);
+      return () => { src.onended = finish; g.gain.setTargetAtTime(0, ctx.currentTime, .06); try { src.stop(ctx.currentTime + .3); } catch (e) { /* */ } };
+    }).catch(() => null);
+  }
+  function fetchClip(url) {
+    if (!ctx) return Promise.reject(new Error("no sound yet"));
     let got = clips.get(url);
     if (!got) {
       got = fetch(url).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); }).then((ab) => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)));
@@ -298,12 +319,7 @@
       clips.set(url, got);
       if (clips.size > 24) clips.delete(clips.keys().next().value);
     }
-    return got.then((buf) => {
-      if (!ready() || !wanted()) return null;
-      const src = ctx.createBufferSource(), g = ctx.createGain();
-      src.buffer = buf; src.connect(g); g.connect(master); src.onended = over; src.start();
-      return () => { g.gain.setTargetAtTime(0, ctx.currentTime, .04); try { src.stop(ctx.currentTime + .25); } catch (e) { /* */ } };
-    }).catch(() => null);
+    return got;
   }
 
   /** You stand outside: the room is heard through steel. */
@@ -311,17 +327,18 @@
 
   // the game's own noise steps back while people talk
   let ducked = false;
-  function level() { return muted ? 0 : ducked ? 0.3 : 0.9; }
+  function level() { return muted ? 0 : ducked ? 0.3 : speaking > 0 ? 0.55 : 0.9; }
+  function settle() { if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.12); if (voices) voices.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.05); }
   function duck(on) { ducked = !!on; if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.2); }
 
   function setMuted(m) {
     muted = !!m;
     try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch (e) { /* */ }
-    if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
+    settle();
   }
 
   root.BUNKER_SOUND = {
-    tick, flip, card, event, vote, radio, stamp, alarm, clang, open, beep, ambient, wait, muffle, duck, clip, setMuted,
+    tick, flip, card, event, vote, radio, stamp, alarm, clang, open, beep, ambient, wait, muffle, duck, clip, fetchClip: (url) => { fetchClip(url).catch(() => {}); }, setMuted,
     // kept for older callers: the hum is now the "room" loop
     startHum() { ambient("room"); }, stopHum() { ambient("lobby"); },
     get muted() { return muted; },

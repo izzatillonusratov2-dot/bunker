@@ -57,8 +57,8 @@ export class Person {
   get talking() { return this.cur === this.act.talk || this.cur === this.act.talk2; }
   nextTalk() { this.turnNo = (this.turnNo ?? this.cfg.first ?? 0) + 1; return this.turnNo % 2 === 0 ? "talk2" : "talk"; }
   feel(name, secs) { this.mood = MOOD[name] || MOOD.calm; this.moodEnd = secs ? this.t + secs : Infinity; }
-  say(text, { gesture = true, mood = "talk" } = {}) {
-    this.speech = { ...script(text), t: 0 }; this.hearing = false; this.feel(mood, this.speech.length + .5); if (gesture) this.play(this.nextTalk(), .32); return this.speech.length;
+  say(text, { gesture = true, mood = "talk", secs = 0 } = {}) {      // secs: a recording of this length is playing, its loudness comes through this.loud
+    this.speech = { ...script(text), t: 0 }; this.loud = undefined; if (secs) { const s = this.speech, k = secs / s.length; for (const q of s.seq) { q.t *= k; q.d *= k; } s.length = secs; this.loud = 0; } this.hearing = false; this.feel(mood, this.speech.length + .5); if (gesture) this.play(this.nextTalk(), .32); return this.speech.length;
   }
   hush() { this.speech = null; if (this.talking) this.play("idle", .6); }
   listen(on = true) { this.hearing = on; this.reactAt = this.t + rnd(.5, 1.6); }              // someone else is speaking: small nods, a raised brow, a tilt
@@ -94,6 +94,7 @@ export class Person {
     if (this.speech) {
       const s = this.speech; s.t += dt;
       for (const q of s.seq) { const m = q.t + q.d / 2, half = q.d / 2 + .045, d = Math.abs(s.t - m); if (d < half) { const k = .5 + .5 * Math.cos(Math.PI * d / half); for (const n in q.shape) g[n] = Math.max(g[n] || 0, q.shape[n] * k * this.cfg.mouth); if (q.vowel) jaw = Math.max(jaw, k); } }
+      if (this.loud !== undefined) { const v = clamp(this.loud, 0, 1), k = Math.min(1, v * 2.4); this.heard = (this.heard || 0) + (k - (this.heard || 0)) * ease(24); for (const n of ["jawOpen", "mouthWide", "mouthRound"]) if (g[n]) g[n] *= .12 + .95 * this.heard; g.jawOpen = Math.max(g.jawOpen || 0, .42 * v * this.cfg.mouth); jaw *= this.heard; }      // the mouth is open when there is something to hear
       if ((g.mouthPress || 0) > .5) g.jawOpen = Math.min(g.jawOpen || 0, .05);
       if (s.t > s.length) this.hush();
     }

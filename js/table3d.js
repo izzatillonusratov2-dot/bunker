@@ -21,7 +21,11 @@
  *   await table.dropYou(onSlam)       the trapdoor under your own chair: the room flies upwards and stays dark until outside(true)
  *   table.outside(on)                 seen through the hatch by those who are out: the room from the door, a round window
  *   table.mood(tier | null)           thrived, survived, barely, doomed: how the lamps burn and what everybody does at the end
+ *   table.person(3 | 1)               seen from behind your own chair with yourself in it, or through your own eyes
  *   table.run(on), table.dispose()
+ *
+ * What a person looks like follows their open cards (assets/chars3d/looks.js): nothing open: the masked suit; the profession: its clothes over that suit, the mask stays on;
+ * the biology: a face of that sex and age in a plain suit; both: the person of the job.
  *
  * Secrets: only what everybody may see is used here (cards with `rev`, who has voted but not for whom).
  * A person is downloaded after the reveal, never before: the network list would give the job away.
@@ -30,6 +34,7 @@ import * as THREE from "three";
 import { removal } from "./removal.js";
 import { carving } from "./carving.js";
 import { createStage, chair, steam as cloudPicture, TABLE_H } from "../assets/chars3d/stage.js";
+import { dressUp, donor, borrow } from "../assets/chars3d/looks.js";
 
 const V = THREE.Vector3;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -57,6 +62,8 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   let focus = null, active = null, shown = null;
   let game = null;                   // a new game means new seats
   const seatOf = (pid) => seats.find((s) => s.pid === pid);
+  let self = null, third = false;     // your own chair, only filled when you see yourself
+  const chairs = () => self ? [...seats, self] : seats;
   const people = () => seats.filter((s) => s.g && !s.out);
   const present = () => people().filter((s) => !s.off);
 
@@ -68,13 +75,32 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   }
 
   /* ---------- who sits where ---------- */
+  /** The look of somebody as one word, so a change is easy to see: "stranger 3", or "file~seat/what is open/age/clothes of". */
   function wanted(s) {
-    if (s.out) return null;
-    const face = faceAt(s), known = face && stage.byId[face] && !face.startsWith("stranger");
-    // two people with the same face cannot sit at one table
-    if (known && !seats.some((o) => o !== s && o.i < s.i && !o.out && faceAt(o) === face) && !(s.fails && s.fails[face] > 4)) return face;
-    return "stranger " + s.no;
+    if (s.out || (s === self && !third)) return null;
+    const job = faceAt(s), p = view.players.find((x) => x.id === s.pid), b = p && p.cards.biology, bio = b && b.rev && b.sex ? b : null, all = window.BUNKER_PEOPLE;
+    const known = job && stage.byId[job] && !job.startsWith("stranger"), bad = (id) => s.fails && s.fails[id] > 4, mask = "stranger " + s.no, no = "~" + s.no;
+    if (!known && !bio) return mask;
+    let id;
+    if (known && !bio) id = `${job}${no}/job`;
+    else if (known && all[job].sex === bio.sex && Math.max(all[job].age[0] - bio.age, bio.age - all[job].age[1]) < 9) id = `${job}${no}/all/${bio.age}`;
+    else {
+      // two people with the same face cannot sit at one table; a face that was given once stays
+      const key = bio.sex + bio.age, used = chairs().filter((o) => o !== s && !o.out).map((o) => o.donor && o.donor.key && !faceAt(o) ? o.donor.id : faceAt(o)).filter(Boolean);
+      if (!s.donor || s.donor.key !== key || used.includes(s.donor.id)) s.donor = { key, id: donor(all, bio.sex, bio.age, s.no, used) };
+      id = `${s.donor.id}${no}/bio/${bio.age}${known ? "/" + job : ""}`;
+    }
+    return bad(id) ? mask : id;
   }
+  const fileOf = (id) => id.startsWith("stranger") ? id : id.split("/")[0] + (id.split("/")[3] ? "+" : "");
+  /** The person of a look. A person who is already here is changed later, when the steam hides it: change(). */
+  async function look(id) {
+    const p = await stage.person(fileOf(id)), [, , age, clothes] = id.split("/"); if (id.startsWith("stranger")) return p;
+    if (clothes && !p.lent) { const from = clothes + "~~" + fileOf(id), j = await stage.person(from); if (!p.lent) { p.lent = true; p.age = +age; borrow(p, j); stage.release(from); } }
+    if (id.split("/")[1] === "job") p.suit ??= await stage.person("stranger " + id.split("/")[0].split("~")[1]);      // the mask everybody wore, lent to the figure of the job
+    if (!stage.here.includes(p)) change(p, id); return p;
+  }
+  function change(p, id) { const [, what, age] = id.split("/"); if (!what || p.lent) return; dressUp(p, { face: what !== "job", job: what !== "bio", age: age ? +age : undefined, suit: p.suit }); }
   /** The 3D person of the opened profession; some professions share one (content/people.js). */
   const faceAt = (s) => { const p = view.players.find((x) => x.id === s.pid), c = p && p.cards.profession; return c && c.rev ? window.BUNKER_ENGINE.faceOf(c.id) : null; };
 
@@ -85,7 +111,8 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     const key = order.map((p) => p.id).join() + "/" + view.you;
     if (key === game) return;
     game = key;
-    for (const s of seats) { if (s.g) stage.leave(s.g); s.tag.remove(); }
+    for (const s of chairs()) { if (s.g) stage.leave(s.g); if (s.tag) s.tag.remove(); }
+    self = all[me] && all[me].id === view.you ? { pid: view.you, i: -1, n, no: me + 1, g: null, is: null, out: false, off: false, head: new V(0, HEAD, chair(-1, n).z) } : null; stage.you = null;
     seats = Array.from({ length: n }, (_, i) => {
       const p = order[i], no = all.indexOf(p), at = chair(i, n), tag = document.createElement("div");
       tag.className = "tag3";
@@ -103,12 +130,12 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   async function work() {
     for (;;) {
       if (!alive || dead) return;
-      const now = performance.now(), jobs = seats.filter((s) => s.is !== wanted(s) && !(s.retry > now)).map((s) => ({ s, id: wanted(s) }));
+      const now = performance.now(), jobs = chairs().filter((s) => s.is !== wanted(s) && !(s.retry > now)).map((s) => ({ s, id: wanted(s) }));
       if (!jobs.length) break;
       const first = fresh, mine = game;
       const got = await Promise.all(jobs.map(async (j) => {
         if (!j.id) return j;
-        try { j.p = await stage.person(j.id); if (!alive) return null; await stage.ready(j.p); return j; } catch (e) {
+        try { j.p = await look(j.id); if (!alive) return null; await stage.ready(j.p); return j; } catch (e) {
           if (j.id.startsWith("stranger")) throw e;                         // nobody can be shown at all
           const f = j.s.fails ??= {}; f[j.id] = (f[j.id] || 0) + 1; j.s.retry = performance.now() + 3000; setTimeout(() => { if (alive && !dead) sync().catch(fail); }, 3100);
           if (!j.s.g) { j.id = "stranger " + j.s.no; j.p = await stage.person(j.id); await stage.ready(j.p); return j; }
@@ -117,12 +144,13 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
       }));
       if (!alive || dead) return;
       const list = got.filter((j) => j && mine === game && (first || wanted(j.s) === j.id));
-      if (!first && list.length) await cover(list);
+      if (!first && list.some((j) => j.s !== self || j.s.g)) await cover(list.filter((j) => j.s !== self || j.s.g));
       if (!alive || dead) return;
       const olds = list.map((j) => j.s.g);
-      list.forEach((j) => { if (j.s.g) stage.leave(j.s.g); });
+      list.forEach((j) => { if (j.s.g && j.s.g !== j.p) stage.leave(j.s.g); });
       list.forEach((j, k) => {
-        j.s.g = j.p ? stage.sit(j.p, j.s.i, j.s.n, olds[k]) : null;
+        if (j.p) change(j.p, j.id);
+        j.s.g = j.p ? stage.sit(j.p, j.s.i, j.s.n, olds[k]) : null; if (j.s === self) stage.you = j.s.g;
         j.s.is = j.id;
         if (j.p) { j.p.eyes = "you"; if (first) j.p.look.set(0, 1.2, 1.7); }
       });
@@ -131,7 +159,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
       eyes();
       if (first && !list.length) break;
     }
-    const keep = new Set(seats.map((s) => s.is));
+    const keep = new Set(chairs().map((s) => s.is && fileOf(s.is)));
     for (const id of loaded) if (!keep.has(id)) { loaded.delete(id); stage.release(id); }
     for (const id of keep) if (id && !id.startsWith("stranger")) loaded.add(id);
   }
@@ -202,7 +230,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     if (document.hidden) return;
     const s = list[0].s, there = focus === s;
     if (!seen || there) staying = { until: clock + 6 };
-    if (!there && !seen) { lookAt(s.pid); await later(calm ? .1 : .45); if (!alive || dead) return; }
+    if (!there && !seen && s !== self) { lookAt(s.pid); await later(calm ? .1 : .45); if (!alive || dead) return; }
     if (!calm) dip = { t: 0, low: .72, hold: .3 };
     for (const j of list) if (j.p) steam(j.s);
     await later(.5);
@@ -217,6 +245,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
       if (s.hold > clock) continue;
       if (s.off) { s.g.eyes = "table"; s.g.listen(false); } else if (s.g === to) { s.g.eyes = "you"; s.g.listen(false); } else if (to || me) { s.g.eyes = to || "you"; s.g.listen(); } else { s.g.eyes = mind && mind.eyes === "table" ? "table" : around(s); s.g.listen(!!talker); }
     }
+    if (self && self.g) { const o = a && a.g && !a.out ? a : focus && focus.g ? focus : talker; self.g.eyes = o && o.g ? o.g : "table"; self.g.listen(!!to); }      // you look at whoever has the word
   }
   /** Nobody in particular has the word: look at whoever talks, or at anyone. Always by chance, never by who voted for whom. */
   function around(s) {
@@ -231,12 +260,12 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   function setLive(on) {
     if (on === live) return;
     live = on;
-    for (const s of people()) { s.g.hush(); s.g.mic = 0; }
+    for (const s of chairs()) if (s.g) { s.g.hush(); s.g.mic = 0; }
     talker = null; youUntil = 0; eyes();
   }
   function voice(pid, level, you) {
     const loud = level > .08;
-    if (you) { if (loud) { const was = youUntil > clock; youUntil = clock + .8; if (!was) eyes(); } return; }
+    if (you) { if (self && self.g) { self.g.mic = level; self.g.bright = .45; if (loud && !calm && self.g.cur === self.g.act.idle) self.g.play(self.g.nextTalk(), .4); else if (!loud && self.g.talking && youUntil < clock) self.g.play("idle", .5); } if (loud) { const was = youUntil > clock; youUntil = clock + .8; if (!was) eyes(); } return; }
     const s = seatOf(pid);
     if (!s || !s.g || s.out || s.off) return;
     const g = s.g;
@@ -250,14 +279,20 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   }
 
   /** A bot says a line that everybody can read: its lips move with it, it looks at whom it means, and that person looks back. */
-  function speak(pid, about, text) {
+  /** secs: how long the recording lasts; without one the lips follow the letters alone. */
+  function speak(pid, about, text, secs) {
     const s = seatOf(pid), o = about && about !== "you" ? seatOf(about) : null;
-    if (!view || !s || !s.g || s.out || s.off || view.paused || (active && active !== pid) || (live && talker && talker !== s && talkEnd > clock)) return;
+    if (!view || !s || !s.g || s.out || s.off || view.paused || (!secs && active && active !== pid) || (live && talker && talker !== s && talkEnd > clock)) return;
     if (talker && talker !== s && talker.g) talker.g.hush();
-    talker = s; talkEnd = clock + s.g.say(text, { mood: "talk", gesture: !calm }); talkAt = talkEnd + rnd(1, 3); eyes();
+    talker = s; talkEnd = clock + s.g.say(text, { mood: "talk", gesture: !calm, secs }); talkAt = talkEnd + rnd(1, 3); eyes();
     if (about) hold(s, o && o.g && !o.out ? o.g : "you", talkEnd - clock + .6);
     if (o && o.g && !o.out && !o.off) hold(o, s.g, talkEnd - clock + 1.2);
   }
+
+  /** The recording itself: how loud it is, when it ends, and from which side it comes. */
+  function sound(pid, x) { const s = seatOf(pid); if (s && s.g && s.g.speech && s.g.loud !== undefined) s.g.loud = x; }
+  function quiet(pid) { const s = seatOf(pid); if (s && s.g && s.g.speech && s.g.loud !== undefined) { s.g.hush(); s.g.loud = undefined; if (talker === s) talkEnd = clock + .3; } }
+  function pan(pid) { const s = seatOf(pid); if (!s || round) return 0; const c = stage.camera, a = Math.atan2(s.head.x - c.position.x, c.position.z - s.head.z) + c.rotation.y; return Math.sin(a) * .7; }
 
   /* ---------- small life of its own ---------- */
   let clock = 0, talkAt = 1.5, thinkAt = 5, glanceAt = 3, talker = null, talkEnd = 0;
@@ -268,7 +303,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     if (staying && clock > staying.until) { staying = null; if ((focus ? focus.pid : null) !== spotOf()) lookAt(spotOf()); }
     const a = seatOf(active), speaks = a && a.g && !a.out && !a.off && (view.phase === "reveal" || view.phase === "defense") && !view.paused;
     if (talker && (clock > talkEnd || !talker.g || talker.out)) { talker = null; if (!active) eyes(); }
-    if (!live && talker && active && talker !== a) { talker.g?.hush(); talker = null; }
+    if (!live && talker && active && talker !== a && !(talker.g && talker.g.speech && talker.g.loud !== undefined)) { talker.g?.hush(); talker = null; }
     if (clock > talkAt && !talker && !live) {
       const s = speaks ? a : view.phase === "discuss" && !view.paused ? any(present().filter((x) => !view.players.find((p) => p.id === x.pid)?.bot)) : null;      // a bot opens its mouth here only for words you can read: speak()
       if (s && s.g && idle(s)) {
@@ -303,7 +338,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     move(s, name); s.g.feel({ accuse: "angry" }[name] || (name === "idle" ? "calm" : name), 3);
   }
   function shock(except) {
-    people().forEach((s, i) => {
+    [...people(), ...(self && self.g ? [self] : [])].forEach((s, i) => {
       if (s.off || s.pid === except) return;
       setTimeout(() => {
         if (!alive || !s.g) return;
@@ -362,7 +397,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     view = v;
     if (v.phase !== "end") mood(null);
     layout();
-    for (const s of seats) {
+    for (const s of chairs()) {
       const p = v.players.find((x) => x.id === s.pid);
       s.out = isGone(p); s.off = !p.out && v.offline.includes(p.id);
     }
@@ -377,7 +412,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     // a raised hand says that somebody has voted, not for whom
     if (v.phase === "vote" && v.vote && before && before.vote && before.phase === "vote") {
       v.vote.voted.filter((id) => !before.vote.voted.includes(id)).forEach((id, i) => {
-        const s = seatOf(id);
+        const s = id === v.you ? self : seatOf(id);
         if (s && s.g) setTimeout(() => { if (alive && s.g) { s.g.hush(); move(s, "vote"); s.g.feel("vote", 3); } }, i * 160);
       });
     }
@@ -391,7 +426,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   /** The floor opens under their chairs, one after the other. Ends when the hatch is shut and the chairs are empty. */
   async function depart(ids, onSlam = () => {}) {
     const go = ++trip, list = seats.filter((s) => ids.includes(s.pid));
-    const empty = () => { for (const s of list) { if (s.g) { stage.leave(s.g); if (s.is && !s.is.startsWith("stranger")) { loaded.delete(s.is); stage.release(s.is); } } s.g = null; s.is = null; s.out = true; } leaving = leaving.filter((id) => !ids.includes(id)); if (alive && !dead && view) { marks(); lookAt(spotOf()); eyes(); update(view); } };
+    const empty = () => { for (const s of list) { if (s.g) { stage.leave(s.g); if (s.is && !s.is.startsWith("stranger")) { loaded.delete(fileOf(s.is)); stage.release(fileOf(s.is)); } } s.g = null; s.is = null; s.out = true; } leaving = leaving.filter((id) => !ids.includes(id)); if (alive && !dead && view) { marks(); lookAt(spotOf()); eyes(); update(view); } };
     try {
       if (syncing) await syncing;
       for (const s of list) {
@@ -423,19 +458,32 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     const tall = stage.H > stage.W;
     if (round) { stage.maxFov = focus ? 60 : 76; if (focus) return { at: focus.head, hw: .5, hh: .5 }; return crowd(); }      // through the hatch: everybody who is left, in the round glass
     stage.maxFov = focus ? 78 : tall ? 94 : 80;                 // nobody has the turn: a phone sees more of the table
+    if (stage.third) {               // from behind you: whoever has the word, with your own shoulder in the picture
+      stage.maxFov = tall ? 74 : 62;
+      if (!focus) return { at: tall ? far : near3, hw: tall ? 1.15 : 1.7, hh: tall ? .85 : 1.0 };
+      return { at: at3.copy(focus.head).lerp(tall ? far : near3, tall ? .22 : .5), hw: tall ? .62 : 1.2, hh: tall ? .78 : .95 };
+    }
     if (focus) return { at: focus.head, hw: tall ? .5 : .62, hh: .56 };
     // everybody on the other side of the table fits with both elbows
     let k = .3;
     for (const s of seats) { const deep = stage.camera.position.z - s.head.z; if (deep > 1.25) k = Math.max(k, (Math.abs(s.head.x) + .36) / deep); }
     return { at: wide, hw: k * (stage.camera.position.z - wide.z), hh: .6 };
   };
-  const wide = new V(0, 1.08, -1), low = new V(0, 1.0, -1);
+  const far = new V(0, .98, -.55), near3 = new V(0, .80, -.2), at3 = new V(), wide = new V(0, 1.08, -1), low = new V(0, 1.0, -1);
   function crowd() {
     const c = stage.camera.position, all = seats.filter((s) => !s.out).map((s) => Math.atan2(s.head.x, Math.max(.3, c.z - s.head.z))); if (!all.length) return { at: low, hw: 1.2, hh: .7 };
     let a = Math.min(...all), b = Math.max(...all); if (b - a > 1.45) { const m = all.reduce((x, y) => x + y, 0) / all.length; a = m - .72; b = m + .72; }
     const mid = (a + b) / 2, d = c.z - low.z; at2.set(Math.sin(mid) * d, low.y, c.z - Math.cos(mid) * d); return { at: at2, hw: Math.max(.62, Math.tan((b - a) / 2 + .11) * d), hh: .62 };
   }
   const at2 = new V();
+
+  /** 3: from behind your chair, 1: through your own eyes. Your own person is only fetched when it can be seen. */
+  let gap = 0, shot3 = false;
+  function person(n) {
+    const on = n === 3; if (on === shot3) return; shot3 = on; clearTimeout(gap);
+    if (on) { third = true; if (view) sync().catch(fail); } else gap = setTimeout(() => { third = false; if (view && alive && !dead) sync().catch(fail); }, calm ? 0 : 1400);
+    stage.person3(on); eyes();
+  }
 
   /** Somebody has to be chosen: { cands, marked }, or null. The camera goes to the marked person and back. */
   let picking = null;
@@ -531,10 +579,10 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     return best;
   }
   /** The things on the table: "radio", "plans" (the big sheets under it), or null. */
-  const ray = new THREE.Raycaster(), felt = new THREE.Plane(new V(0, 1, 0), -TABLE_H);
+  const radioAt = new V(.03, TABLE_H + .06, .02), ray = new THREE.Raycaster(), felt = new THREE.Plane(new V(0, 1, 0), -TABLE_H);
   function thing(cx, cy) {
     const box = el.getBoundingClientRect(), x = cx - box.left, y = cy - box.top, r = stage.toScreen(at.set(.03, TABLE_H + .06, .02));
-    const size = Math.max(24, .105 * stage.H / (2 * Math.tan(stage.camera.fov * Math.PI / 360) * (stage.camera.position.z - .02)));      // half the radio in pixels, never smaller than a fingertip
+    const size = Math.max(24, .105 * stage.H / (2 * Math.tan(stage.camera.fov * Math.PI / 360) * Math.max(.5, stage.camera.position.distanceTo(radioAt))));      // half the radio in pixels, never smaller than a fingertip
     if (r.front && Math.abs(x - r.x) < size && Math.abs(y - r.y) < size * .85) return "radio";
     ray.setFromCamera({ x: x / stage.W * 2 - 1, y: 1 - y / stage.H * 2 }, stage.camera);
     const p = ray.ray.intersectPlane(felt, at);
@@ -558,7 +606,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   stage.onLost = () => setTimeout(() => { if (alive && !document.hidden && stage.renderer.getContext().isContextLost()) fail(new Error("graphics lost")); }, 4000);
 
   return {
-    update, events, depart, cut, outside, mood, dropYou, voice, speak, live: setLive, play, lookAt, see, pick, thing, near, choose, hover, stage,
+    update, events, depart, cut, outside, mood, dropYou, voice, speak, sound, quiet, pan, live: setLive, play, lookAt, see, pick, thing, near, choose, hover, person, stage,
     get seats() { return seats.map((s) => ({ pid: s.pid, no: s.no, is: s.is })); },
     turn(x, y) { spin.x = x; spin.y = y; },
     insets(i) { stage.inset = i; },

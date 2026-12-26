@@ -13,6 +13,8 @@
   const S = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const icon = (b) => `<svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">${b}</svg>`;
   const ICON = {
+    first: icon(`<path ${S} d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14Z"/><circle ${S} cx="14" cy="14" r="3"/>`),
+    third: icon(`<circle ${S} cx="14" cy="9" r="4.2"/><path ${S} d="M5.5 24c.6-5.2 4-8 8.500-8s7.900 2.800 8.500 8"/>`),
     menu: icon(`<path ${S} d="M5 8h18M5 14h18M5 20h18"/>`),
     rules: icon(`<path ${S} d="M9.5 10.2a4.6 4.6 0 1 1 6.6 4.1c-1.5.8-2.1 1.6-2.1 3.2"/><circle cx="14" cy="22" r="1.7" fill="currentColor"/>`),
     close: icon(`<path ${S} d="M7 7l14 14M21 7 7 21"/>`),
@@ -67,6 +69,7 @@
     const row = (act, ic, label, data) => `<button type="button" class="menu-row" data-act="${act}" ${data || ""}>${ic}<span>${esc(label)}</span></button>`;
     return `<header class="topbar g3-top">
       ${v.settings.timers ? `<div class="tb-timer" data-timer role="timer" aria-live="off">--:--</div>` : ""}
+      ${app.in3d && !app.out ? `<button type="button" class="pl pl-s view-btn" data-act="eyes" aria-label="${esc(t(app.third ? "viewFirst" : "viewThird"))}" title="${esc(t(app.third ? "viewFirst" : "viewThird"))} (V)">${app.third ? ICON.first : ICON.third}<span>${esc(t(app.third ? "viewFirst" : "viewThird"))}</span></button>` : ""}
       ${root.BUNKER_VOICE.buttons(v.phase === "end")}${root.BUNKER_CHAT.button()}
       <button type="button" class="pl pl-s pl-i menu-btn" data-act="menu" aria-expanded="${!!open}" aria-controls="menu" aria-label="${esc(t(open || away(app) ? "close" : "menu"))}">${open || away(app) ? ICON.close : ICON.menu}</button>
       ${open ? `<div class="menu plate" id="menu">

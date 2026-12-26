@@ -82,6 +82,8 @@ en: {
   /* 3D table */
   tabLog: "Game log",
   tableLabel: "The bunker table. Drag, or use the arrow keys, to look round.",
+  viewFirst: "First person",
+  viewThird: "Third person",
   tableHint: "Drag to look round. Tap a person, the radio or the plans.",
   /* looking at people and things */
   everyone: "Everyone's cards",
@@ -457,6 +459,8 @@ uz: {
   /* 3D table */
   tabLog: "O'yin tarixi",
   tableLabel: "Bunker stoli. Atrofga qarash uchun suring yoki strelkalarni bosing.",
+  viewFirst: "Birinchi shaxs",
+  viewThird: "Uchinchi shaxs",
   tableHint: "Atrofga qarash uchun suring. Odam, radio yoki chizma ustiga bosing.",
   /* looking at people and things */
   everyone: "Hammaning kartalari",

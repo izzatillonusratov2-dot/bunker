@@ -1,7 +1,7 @@
 /*
  * BUNKER — the entrance in 3D: the blast door, everybody who joined, the way in.
  * The hall is a set of pictures rendered in Blender from one eye (assets/src/build_entrance.py). They are thrown like slides
- * onto simple walls, steps, sandbags and the door leaf, so the leaf can swing and the view can walk through.
+ * onto simple walls, steps and sandbags. The door itself is a real thing (assets/src/vault.py, js/vault.js): a thick steel leaf with a wheel, rods, bolts and hinges.
  * Where the picture lies on the screen is decided by BUNKER_DOOR.frame() in door.js, for this file and for the still poster behind it.
  *
  *   const hall = await mount(el, { calm, onFail, onTap })   el fills the screen
@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { unpack, tune, shrink, quality, SMALL, TABLE_H, SIT, steam } from "../assets/chars3d/stage.js";
 import { stranger } from "../assets/chars3d/stranger.js";
 import { legs, forget, hang } from "../assets/chars3d/legs.js";
+import { vault } from "./vault.js";
 
 const V = THREE.Vector3, D = Math.PI / 180, clamp = THREE.MathUtils.clamp;
 const rnd = (a, b) => a + Math.random() * (b - a), smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -35,12 +36,12 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   const fine = quality(); renderer.setPixelRatio(Math.min(devicePixelRatio, fine.now.ratio)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .05, 60); camera.position.copy(EYE);
   const tl = new THREE.TextureLoader(), tex = async (n) => { const t = await tl.loadAsync(base + n + ".webp"); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-  let pics, frames, cfg, file = null;
+  let pics, frames, cfg, door, file = null;
   const people3 = fetch(new URL("../assets/chars3d/stranger.json", import.meta.url), { cache: "no-cache" }).then((r) => r.json());
   const load = () => file ??= people3.then((c) => unpack(`cast/stranger.glbz?${c.v}`)).then(async (f) => { if (SMALL) await shrink(f.scene); return f; }).catch((e) => { file = null; throw e; });
   load().catch(() => {});      // the biggest file starts at once; whoever needs it asks again
-  try { [frames, cfg, ...pics] = await Promise.all([fetch(base + "frames.json").then((r) => r.json()), people3, tex("closed-" + size), tex("bags-" + size), tex("wheel-" + size), tex("env")]); } catch (e) { renderer.dispose(); throw e; }
-  const [closed, bags, wheelPic, env] = pics;
+  try { [frames, cfg, door, ...pics] = await Promise.all([fetch(base + "frames.json").then((r) => r.json()), people3, vault(unpack, base), tex("closed-" + size), tex("bags-" + size), tex("env")]); } catch (e) { renderer.dispose(); throw e; }
+  const [closed, bags, env] = pics;
   env.mapping = THREE.EquirectangularReflectionMapping; { const g = new THREE.PMREMGenerator(renderer); scene.environment = g.fromEquirectangular(env).texture; g.dispose(); }
 
   /* ---------- pictures on walls ---------- */
@@ -50,8 +51,8 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     uniforms: { a: { value: a }, b: { value: b }, at: { value: new THREE.Vector4(...at) }, eye: { value: EYE }, light: shared.light, mixed: o.mixed || shared.swing, dim: { value: 1 } }, transparent: !!o.see, depthWrite: true, side: THREE.DoubleSide,
     vertexShader: "varying vec3 w; void main(){ w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: `uniform sampler2D a, b; uniform vec4 at; uniform vec3 eye; uniform float light, mixed, dim; varying vec3 w; void main(){
-      vec3 d = w - eye; vec2 p = d.xy / max(-d.z, .02); vec2 uv = vec2((p.x - at.x) / (at.z - at.x), (p.y - at.w) / (at.y - at.w)); vec4 c = mix(texture2D(a, uv), texture2D(b, uv), mixed);
-      ${o.see ? "if (c.a < .35 || uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) discard;" : ""} gl_FragColor = vec4(c.rgb * light * dim, ${o.see ? "c.a" : "1."});
+      vec3 d = w - eye; vec2 p = d.xy / max(-d.z, .02); ${o.hole ? "vec2 q = vec2(clamp(p.x, -.212, .212), min(p.y, .385)); float over = length(p - q); p = q;" : ""} vec2 uv = vec2((p.x - at.x) / (at.z - at.x), (p.y - at.w) / (at.y - at.w)); vec4 c = mix(texture2D(a, uv), texture2D(b, uv), mixed);
+      ${o.see ? "if (c.a < .35 || uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) discard;" : ""} ${o.hole ? "c.rgb *= 1. - .72 * smoothstep(0., .16, over);" : ""} gl_FragColor = vec4(c.rgb * light * dim, ${o.see ? "c.a" : "1."});
       #include <colorspace_fragment>
     }` });
   const FULL = [-HALF, TOP, HALF, BOTTOM];
@@ -67,27 +68,20 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   const wallShape = new THREE.Shape([[-X, SILL], [X, SILL], [X, C], [-X, C]].map(([x, y]) => new THREE.Vector2(x, y))); wallShape.holes.push(rounded(new THREE.Path(), W, H, .2, SILL));
   const wall = new THREE.ShapeGeometry(wallShape, 10).translate(0, 0, DOOR), hallSlide = slide(closed, closed, FULL);
   scene.add(new THREE.Mesh(wall, hallSlide), new THREE.Mesh(sheet([...steps, side(-X, 0, C, DOOR, 2.3), side(X, 0, C, DOOR, 2.3), flat(-X, X, C, DOOR, 2.3)]), hallSlide));
-  // behind the door: the thick wall, the room, the table
-  const inside = slide(closed, closed, FULL), R = -3.2, B = -11.2, hw = W / 2;
+  // behind the door: the room, the table. The picture only shows what can be seen through the opening from the eye; further to the sides its edge goes on and gets dark
+  const inside = slide(closed, closed, FULL, { hole: true }), R = -3.2, B = -11.2, hw = W / 2;
   scene.add(new THREE.Mesh(sheet([side(-hw, SILL, SILL + H, R, DOOR), side(hw, SILL, SILL + H, R, DOOR), flat(-hw, hw, SILL + H, R, DOOR), flat(-4.6, 4.6, SILL, B, DOOR), side(-4.6, SILL, 4.3, B, R), side(4.6, SILL, 4.3, B, R), flat(-4.6, 4.6, 4.3, B, R), front(-4.6, 4.6, SILL, 4.6, B)]), inside));
   { const g = new THREE.CylinderGeometry(1.2, 1.2, .06, 64).translate(0, 1.93, -7.2); scene.add(new THREE.Mesh(g, inside)); }
 
   // the picture of the open door is needed last, so it comes last
   let openPic = null; const ready = () => openPic ??= tex("open-" + size).then((t) => { pics.push(t); hallSlide.uniforms.b.value = inside.uniforms.a.value = inside.uniforms.b.value = t; if (alive) renderer.initTexture(t); return true; }).catch(() => { openPic = null; return false; });
 
-  // the leaf hangs on the right and swings into the room
-  const hinge = new THREE.Group(); hinge.position.set(hw - .02, 0, LEAF); scene.add(hinge); const leaf = new THREE.Group(); leaf.position.copy(hinge.position).negate(); hinge.add(leaf);
-  const never = { value: 0 }, leafSlide = slide(closed, closed, FULL, { mixed: never }); leaf.add(new THREE.Mesh(new THREE.ShapeGeometry(rounded(new THREE.Shape(), W - .05, H - .06, .18, SILL + .02), 10).translate(0, 0, LEAF), leafSlide));
-  const WZ = -1.965, wd = EYE.z - WZ, wf = frames.wheel, wc = new V((wf[0] + wf[2]) / 2 * wd, EYE.y + (wf[1] + wf[3]) / 2 * wd, WZ);
-  const wheel = new THREE.Mesh(new THREE.PlaneGeometry((wf[2] - wf[0]) * wd, (wf[1] - wf[3]) * wd), new THREE.MeshBasicMaterial({ map: wheelPic, transparent: true, toneMapped: false })); wheel.position.copy(wc); wheel.renderOrder = 2; leaf.add(wheel);
+  // the leaf hangs on the right and swings out towards you, so its thick edge, the bolts and the stepped back come into view
+  scene.add(door.root); const { leaf, wheel } = door, never = { value: 0 };
 
   // paint on the door: takes its light from the picture under it
   const signPic = document.createElement("canvas"); signPic.width = 1024; signPic.height = 320; const signTex = new THREE.CanvasTexture(signPic); signTex.anisotropy = 4;
-  const paint = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .594).translate(0, SILL + 2.735, LEAF + .012), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ink: { value: signTex }, a: { value: closed }, eye: { value: EYE }, light: shared.light, dim: leafSlide.uniforms.dim },
-    vertexShader: "varying vec3 w; varying vec2 u; void main(){ w = position; u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: `uniform sampler2D ink, a; uniform vec3 eye; uniform float light, dim; varying vec3 w; varying vec2 u; void main(){ vec3 d = w - eye; vec2 p = d.xy / -d.z; vec3 c = texture2D(a, vec2((p.x + ${HALF}) / ${2 * HALF}, (p.y + 1.2) / 2.25)).rgb; float l = dot(c, vec3(.3, .6, .1)); vec4 k = texture2D(ink, u); gl_FragColor = vec4(min(vec3(1.), vec3(.90, .94, 1.) * (l * 2.4 + .60)) * k.rgb * light * dim, k.a * .97);
-      #include <colorspace_fragment>
-    }` })); paint.renderOrder = 1; leaf.add(paint);
+  const paint = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .594).translate(0, SILL + 2.735, LEAF + .026), new THREE.MeshStandardMaterial({ map: signTex, transparent: true, depthWrite: false, roughness: .55, color: "#e6eefc", emissive: "#aebcd6", emissiveMap: signTex, emissiveIntensity: .30, envMapIntensity: .6 })); paint.receiveShadow = true; paint.renderOrder = 1; leaf.add(paint);
   let said = "";
   function sign(text) { if (text === said) return; said = text; F.letters(signPic, text); signTex.needsUpdate = true; }
 
@@ -97,7 +91,7 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
 
   // shadows of the people
   const shade = (g, o) => { const m = new THREE.Mesh(g, new THREE.ShadowMaterial({ opacity: o, color: "#000000", depthWrite: false })); m.receiveShadow = true; m.renderOrder = 4; scene.add(m); return m; };
-  shade(sheet([flat(-X, X, PLANK + .002, bz, fz - .012)]), .66); const back = shade(sheet([...steps.map((q) => q.map(([x, y, z]) => [x, y + .004, z + .004])), front(-X, X, SILL, C, LEAF + .30)]), .45);
+  shade(sheet([flat(-X, X, PLANK + .002, bz, fz - .012)]), .66); const back = shade(sheet([...steps.map((q) => q.map(([x, y, z]) => [x, y + .004, z + .004])), front(-X, -hw, SILL, C, LEAF + .30), front(hw, X, SILL, C, LEAF + .30), front(-hw, hw, SILL + H, C, LEAF + .30)]), .45);
 
   /* ---------- light, where the rendered lamps hang ---------- */
   const lamp = (l, x, y, z, tx, ty, tz) => { l.position.set(x, y, z); if (l.target) { l.target.position.set(tx, ty, tz); scene.add(l.target); } scene.add(l); return l; };
@@ -191,7 +185,8 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     const mid = smooth(0, .8, walk), k = view.k + (Math.max(view.k, box.h * .62) - view.k) * mid, x = view.x + (box.w / 2 - view.x) * mid, y = view.y + (box.h * .47 - view.y) * mid;
     camera.fov = 2 * Math.atan(box.h / 2 / k) / D; camera.aspect = box.w / box.h; camera.setViewOffset(box.w, box.h, box.w / 2 - x, box.h / 2 - y, box.w, box.h); camera.updateMatrixWorld();
   }
-  const swing = (k) => { hinge.rotation.y = -k * 100 * D; shared.swing.value = smooth(.02, .55, k); leafSlide.uniforms.dim.value = 1 - .55 * k; out.intensity = 34 * smooth(.05, .7, k); back.visible = k < .02; };
+  const swing = (k) => { door.swing(k); shared.swing.value = smooth(0, .16, k); out.intensity = 34 * smooth(.05, .7, k); back.visible = k < .02; };
+  const aside = (t) => -.34 * smooth(1.2, 3.0, t) * (1 - smooth(3.6, 5.6, t));      // a step to the left while the leaf goes by: things of different depth move past each other
   let last = performance.now(), flick = 9;
   function tick(now) {
     fine.frame(now - last); if (fine.now.lamps > 1 && pics3 % fine.now.lamps === 0) renderer.shadowMap.needsUpdate = true;
@@ -199,10 +194,10 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
     try {
       const e = 1 - Math.exp(-dt * 3.2); for (const i in goal) view[i] += (goal[i] - view[i]) * e;
       if (state === "opening") {
-        const t = clock - t0; wheel.rotation.z = -smooth(0, 1.5, t) * 7.5; swing(smooth(1.35, 4.1, t)); walk = smooth(2.7, 6.0, t); light(1 - .32 * smooth(0, .12, t) * (1 - smooth(.35, .5, t)));
-        camera.position.set(0, EYE.y + .35 * walk, EYE.z - 3.35 * walk + 0); if (t > 6.05) { state = "sill"; settle(); }
+        const t = clock - t0; door.unlock(smooth(0, 1.5, t)); swing(door.fall(clamp((t - 1.35) / 3.0, 0, 1))); walk = smooth(3.0, 6.0, t); light(1 - .32 * smooth(0, .12, t) * (1 - smooth(.35, .5, t)));
+        camera.position.set(aside(t), EYE.y + .35 * walk, EYE.z - 3.35 * walk); if (t > 6.05) { state = "sill"; settle(); }
       } else if (state === "out") {
-        const t = clock - t0; wheel.rotation.z = -7.5 * (1 - smooth(-.6, 1.5, t)); light(smooth(0, .5, t));      // somebody inside is still turning the wheel
+        const t = clock - t0; door.unlock(1 - smooth(-.6, 1.5, t)); light(smooth(0, .5, t));      // somebody inside is still turning the wheel
         near = smooth(1.25, 3.0, t); const z1 = LEAF + .175 * view.k / goalAt.r; camera.position.set(0, EYE.y + (HATCH - EYE.y) * smooth(1.25, 2.6, t), EYE.z + (z1 - EYE.z) * near); if (near > 0) closer(z1 - LEAF > 0 ? (z1 - LEAF) / (camera.position.z - LEAF) : 1); if (t > 3.05) { settle(); }
       } else if (state === "entering") {
         const t = clock - t0, k = t / 1.5; walk = 1; camera.position.set(0, EYE.y + .35 - .1 * k, EYE.z - 3.35 - 4.2 * k * k * (1.6 - .6 * k)); light(1 - smooth(.35, .95, k)); if (k >= 1) { state = "gone"; settle(); }
@@ -212,20 +207,22 @@ export async function mount(el, { calm = false, onFail = () => {}, onTap = () =>
   }
   const settle = () => { const f = done; done = null; if (f) f(); };
   let running = false; function run(on) { if (on === running) return; running = on; fine.rest(); last = performance.now(); renderer.setAnimationLoop(on ? tick : null); }
+  /** Out of the way of the leaf: it sweeps over the steps. */
+  const clear = (x, z) => x < .15 ? Math.min(x - .95, -1.55 - Math.max(0, z + 1.2) * .1) : Math.max(x + 1.3, 2.35);
   function openUp() {
-    if (state !== "shut") return Promise.resolve(); t0 = clock; for (const s of guests) { s.back = (s.x < 0 ? -1 : 1) * Math.PI * .93; s.to = { ...s.to, x: s.to.x + (s.to.x < 0 ? -1 : 1) * .95 }; s.leaving = false; s.g.hush(); }
+    if (state !== "shut") return Promise.resolve(); t0 = clock; for (const s of guests) { s.back = (s.x < 0 ? -1 : 1) * Math.PI * .93; s.to = { ...s.to, x: clear(s.to.x, s.z) }; s.leaving = false; s.g.hush(); }
     if (calm) { atSill(); return Promise.resolve(); } hiss(46); state = "opening"; return new Promise((ok) => { done = ok; });
   }
   /** People who are out: strangers again, because nobody goes out there without a mask. They flank the door, so there is a way between them. */
   const HATCH = SILL + 1.98; let near = 0, closer = () => {}, goalAt = { x: 0, y: 0, r: 100 };
   async function outside(list) {
-    state = "out"; t0 = Infinity; near = 0; swing(0); light(0); const f = list.length ? await load() : null; if (!alive) return;
+    state = "out"; t0 = Infinity; near = 0; door.unlock(1); swing(0); light(0); const f = list.length ? await load() : null; if (!alive) return;
     list.forEach((p, i) => { const s = i % 2 ? 1 : -1, q = i >> 1, wide = box.w > box.h ? 1.5 : 1; const at = { r: 1, x: s * ((.80 + q * .5) * wide), y: q % 2 ? .9 : .45, z: q % 2 ? -1.2 : -.62 }; const g = make(f, p.no); guests.push({ id: p.id, no: p.no, g, x: at.x, y: at.y, z: at.z, yaw: -s * .5, back: -s * .5, walk: 0, hang: 1, step: rnd(0, 6), to: at }); });
     await compile();
   }
   function shutOut(at, onNear) { goalAt = at; closer = onNear; t0 = clock; run(true); return new Promise((ok) => { done = ok; }); }
   /** Straight to the open door, without the way there. */
-  function atSill() { state = "sill"; walk = 1; swing(1); light(1); camera.position.set(0, EYE.y + .35, EYE.z - 3.35); for (const s of guests) drop(s.g); guests = []; for (const p of puffs) p.m.removeFromParent(); puffs.length = 0; look(); renderer.render(scene, camera); settle(); }
+  function atSill() { state = "sill"; walk = 1; door.unlock(1); swing(1); light(1); camera.position.set(0, EYE.y + .35, EYE.z - 3.35); for (const s of guests) drop(s.g); guests = []; for (const p of puffs) p.m.removeFromParent(); puffs.length = 0; look(); renderer.render(scene, camera); settle(); }
   function enter() { if (state !== "sill" || calm) return Promise.resolve(); for (const s of guests) drop(s.g); guests = []; state = "entering"; t0 = clock; run(true); return new Promise((ok) => { done = ok; }); }
 
   /* ---------- name tags: the buttons belong to the page (door.js), here they only get their place ---------- */
